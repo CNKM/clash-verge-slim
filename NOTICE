@@ -1,0 +1,37 @@
+Clash Verge Native — NOTICE（第三方声明与来源说明）
+====================================================
+
+Clash Verge Native 是 Clash Verge Rev 的非官方衍生作品（unofficial derivative），
+与 Clash Verge Rev 原作者、mihomo 项目及其维护者没有任何关联、合作或背书关系。
+本项目以 GPL-3.0-only 许可发布，完整许可证见同目录 LICENSE；源代码随发布提供或可应要求获取。
+
+一、随发布分发的第三方组件
+--------------------------
+1. clash-verge-rev（https://github.com/clash-verge-rev/clash-verge-rev）
+   - 许可证：GPL-3.0-only
+   - 用途：本项目为其精简重写版本，复用其产品思路、界面信息架构及部分图标资源（图标取自其仓库）。
+
+2. mihomo / Clash.Meta（https://github.com/MetaCubeX/mihomo）
+   - 许可证：GPL-3.0
+   - 用途：随发布附带未修改的官方 Windows amd64 可执行文件，重命名为 verge-mihomo.exe，
+     作为代理与 TUN 内核使用。其源代码与许可证可从上游仓库获取。
+
+二、静态链接 / 内联的开源库
+---------------------------
+3. yaml-cpp 0.8.0（https://github.com/jbeder/yaml-cpp）
+   - 许可证：MIT License
+   - 用途：静态链接，用于 YAML 读写。
+
+4. nlohmann/json 3.12.0（https://github.com/nlohmann/json）
+   - 许可证：MIT License（见 src/third_party/nlohmann/LICENSE.MIT）
+   - 用途：头文件内联，用于 mihomo 控制接口与命名管道 JSON 编解码。
+
+三、系统组件
+------------
+- Windows SDK 系统库（Direct3D 11、Direct2D 1.1、DirectWrite、DirectComposition、WIC、WinHTTP、WS2_32 等）随系统提供，不随本项目分发。
+
+四、说明
+--------
+- 本项目不使用任何第三方 UI 框架；界面由 Win32 + Direct3D 11 + Direct2D 1.1 + DirectWrite + DirectComposition 自绘。
+- verge-mihomo.exe 的 GPL-3.0 源代码对应关系：https://github.com/MetaCubeX/mihomo 对应版本标签（v1.19.35）。
+- 若需要本项目完整对应源代码，请见发布页源码包或仓库。

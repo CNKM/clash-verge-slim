@@ -1,0 +1,42 @@
+#pragma once
+// Clash Verge Native — 应用设置模型（settings.yaml）
+#include <string>
+#include <vector>
+
+namespace cvn {
+
+struct FilterRule {
+    enum class Kind { NamePrefix, NameContains, ServerEquals };
+    Kind kind = Kind::NameContains;
+    std::wstring value;
+};
+
+struct Settings {
+    int mixed_port = 7897;
+    bool allow_lan = false;
+    bool system_proxy = false;
+    bool tun = false;
+    std::wstring tun_stack = L"system";
+    bool auto_launch = false;
+    bool silent_start = false;
+    bool dedup_group = true;  // 自动生成“去重节点”分组（只含不重复节点，排第一）
+    std::wstring system_proxy_bypass;
+    int controller_port = 19097;
+    std::wstring mode = L"rule";      // rule / global / direct
+    std::wstring log_level = L"info"; // mihomo log-level
+    std::vector<FilterRule> node_filters;
+};
+
+// 默认设置：含用户确认的内置节点过滤示例规则（NamePrefix「拉取于」、ServerEquals「8.8.8.8」）。
+Settings defaultSettings();
+
+std::wstring settingsPath(const std::wstring& dataDir);
+
+// 文件不存在时返回 defaultSettings()；解析失败时返回 defaultSettings() 并填 err。
+Settings loadSettings(const std::wstring& dataDir, std::wstring* err = nullptr);
+bool saveSettings(const std::wstring& dataDir, const Settings& s, std::wstring* err = nullptr);
+
+const wchar_t* filterRuleKindName(FilterRule::Kind k);
+bool parseFilterRuleKind(const std::wstring& s, FilterRule::Kind& out);
+
+}  // namespace cvn

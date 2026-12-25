@@ -1,0 +1,29 @@
+# Profiles Config for Clash Verge
+
+current: abc123
+items:
+- uid: Merge
+  type: merge
+  name: null
+  file: Merge.yaml
+  updated: 1759419869
+- uid: abc123
+  type: remote
+  name: remote file
+  file: abc123.yaml
+  url: https://example.invalid/sub.yaml
+  updated: 1798126504
+  extra:
+    upload: 588288790
+    download: 20863725247
+    total: 53687091200
+    expire: 1805990400
+  option:
+    with_proxy: false
+    update_interval: 1440
+    allow_auto_update: true
+- uid: loc1
+  type: local
+  name: local one
+  file: loc1.yaml
+  updated: 1700000000

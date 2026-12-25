@@ -1,0 +1,26 @@
+#pragma once
+// Clash Verge Native — YAML/文件/路径基础工具（C01 模块）
+#include <string>
+#include <yaml-cpp/yaml.h>
+
+namespace cvn {
+
+std::string toUtf8(const std::wstring& s);
+std::wstring toWide(const std::string& s);
+std::wstring toLowerAscii(std::wstring s);
+std::string trimBom(const std::string& s);
+
+std::wstring joinPath(const std::wstring& a, const std::wstring& b);
+bool ensureDir(const std::wstring& dir);
+
+// 数据目录：env CVN_APP_DIR 优先，否则 %APPDATA%\ClashVergeNative；调用时确保目录存在。
+std::wstring dataDir();
+std::wstring appDataDir();
+
+bool readFileUtf8(const std::wstring& path, std::string& out, std::wstring* err = nullptr);
+bool writeFileAtomic(const std::wstring& path, const std::string& data, std::wstring* err = nullptr);
+
+bool loadYamlFile(const std::wstring& path, YAML::Node& out, std::wstring* err = nullptr);
+bool saveYamlFile(const std::wstring& path, const YAML::Node& node, std::wstring* err = nullptr);
+
+}  // namespace cvn

@@ -1,0 +1,10 @@
+mixed-port: 17890
+mode: rule
+proxies:
+  - { name: 'LOCAL-1', type: ss, server: local.example.com, port: 443, cipher: aes-128-gcm, password: dummy }
+proxy-groups:
+  - name: 'PROXY'
+    type: select
+    proxies: ['LOCAL-1', 'DIRECT']
+rules:
+  - 'MATCH,PROXY'
