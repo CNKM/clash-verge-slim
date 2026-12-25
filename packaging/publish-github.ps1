@@ -23,7 +23,7 @@ $headers = @{
   'X-GitHub-Api-Version' = '2022-11-28'
   'User-Agent'           = 'clash-verge-native-release'
 }
-$notes = Get-Content $NotesFile -Raw -Encoding UTF8
+$notes = [System.IO.File]::ReadAllText($NotesFile, [System.Text.Encoding]::UTF8)
 $body = @{
   tag_name   = $Tag
   name       = "Clash Verge Native $Tag"
@@ -41,7 +41,8 @@ Write-Host "release id=$($rel.id) upload_url=$($rel.upload_url)"
 
 $uploadBase = ($rel.upload_url -replace '\{\?name,label\}', '')
 $assetName = [System.Uri]::EscapeDataString((Split-Path $Zip -Leaf))
-$upArgs = @{ Method = 'Post'; Uri = "$uploadBase?name=$assetName"; Headers = $headers; InFile = $Zip; ContentType = 'application/octet-stream' }
+ = $uploadBase + '?name=' + $assetName
+$upArgs = @{ Method = 'Post'; Uri = $upUri; Headers = $headers; InFile = $Zip; ContentType = 'application/octet-stream' }
 if ($Proxy) { $upArgs['Proxy'] = $Proxy }
 Write-Host "uploading $(Split-Path $Zip -Leaf) ..."
 $asset = Invoke-RestMethod @upArgs
