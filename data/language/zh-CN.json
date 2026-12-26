@@ -145,7 +145,7 @@
   "settings.geo_updating": "更新中 {0}%（{1} / {2}）",
   "settings.geo_updating_btn": "更新中 {0}%",
   "settings.about": "关于",
-  "settings.about_line": "Clash Verge Slim {0} · 基于 clash-verge-rev 的非官方衍生 · GPL-3.0-only",
+  "settings.about_line": "Clash Verge Slim {0} · GPL-3.0-only",
   "settings.tun_tip_title": "TUN 栈说明",
   "settings.tun_tip_system": "系统：Windows 内核 TCP/IP 协议栈，速度最快、CPU 占用最低；绝大多数场景首选（默认）。",
   "settings.tun_tip_gvisor": "gVisor：用户态协议栈，兼容性最好、不依赖系统栈；吞吐与 CPU 开销略差，适合系统栈异常或与其它网络软件冲突时使用。",
@@ -259,10 +259,5 @@
   "err.app_spawn": "无法启动更新程序",
   "err.no_app_asset": "未在 release 中找到发布包（.zip）",
   "settings.about_author": "作者：{0}",
-  "settings.about_source_label": "源码：",
-  "settings.about_refs": "引用资源（点击链接打开对应仓库）",
-  "settings.about_ref_verge": "clash-verge-rev — 上游衍生来源 · GPL-3.0-only",
-  "settings.about_ref_mihomo": "mihomo — 代理 / TUN 内核 · GPL-3.0 · 随发布附带未修改的官方 Windows amd64 二进制",
-  "settings.about_ref_geo": "meta-rules-dat — GeoIP 数据（geoip.dat / geosite.dat / geoip.metadb）· GPL-3.0",
-  "settings.about_ref_libs": "yaml-cpp 0.8.0 — YAML 读写 · MIT；nlohmann/json 3.12.0 — JSON 编解码 · MIT"
+  "settings.about_source_label": "源码："
 }

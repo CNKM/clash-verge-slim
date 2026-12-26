@@ -38,41 +38,18 @@ enum SettingsHit : int {
   kHitGeoUpdate = 46,      // GeoIP：更新数据
   kHitLangZh = 50,         // 语言：简体中文
   kHitLangEn = 51,         // 语言：English
-  kHitAboutLinkBase = 60,  // 60..69：关于区超链接（点击用浏览器打开）
+  kHitAboutLinkBase = 60,  // 60：关于区源码超链接（点击用浏览器打开）
   kHitNoticeBase = 900000  // 通知条（DrawNoticeBar 的 id 偏移）
 };
 
 constexpr const wchar_t* kRepoUrl = L"https://github.com/CNKM/clash-verge-slim";
 
-struct AboutRef {
-  const char* desc_key;  // i18n key：条目描述（名称 / 许可 / 用途）
-  const wchar_t* url;
-  const wchar_t* url2;   // 可空：同一行第二个链接
-};
-
-const AboutRef kAboutRefs[] = {
-  { "settings.about_ref_verge", L"https://github.com/clash-verge-rev/clash-verge-rev", nullptr },
-  { "settings.about_ref_mihomo", L"https://github.com/MetaCubeX/mihomo", nullptr },
-  { "settings.about_ref_geo", L"https://github.com/MetaCubeX/meta-rules-dat", nullptr },
-  { "settings.about_ref_libs", L"https://github.com/jbeder/yaml-cpp", L"https://github.com/nlohmann/json" },
-};
-
 const wchar_t* AboutLinkUrl(int idx) {
-  if (idx == 0) return kRepoUrl;
-  int n = 1;
-  for (const AboutRef& r : kAboutRefs) {
-    if (idx == n) return r.url;
-    ++n;
-    if (r.url2) {
-      if (idx == n) return r.url2;
-      ++n;
-    }
-  }
-  return nullptr;
+  return idx == 0 ? kRepoUrl : nullptr;
 }
 
 // d 非空时绘制；返回块总高度（d 为空只量高，供卡片高度计算）
-float DrawAboutBlock(Draw* d, float x, float y, float w, const AppSnapshot& s, int px11, int px10,
+float DrawAboutBlock(Draw* d, float x, float y, float w, const AppSnapshot& s, int px11,
                      std::vector<Hit>* hits, int hover) {
   const float lh = 19.0f;
   const float gap = 3.0f;
@@ -92,7 +69,7 @@ float DrawAboutBlock(Draw* d, float x, float y, float w, const AppSnapshot& s, i
     if (hits) hits->push_back({ RectF{ lx, cy, uw, lh }, id });
   };
 
-  // 版本与衍生声明、作者
+  // 版本与许可、作者
   plain(i18n::TF("settings.about_line", { s.app_version }), W(theme::MUTED), px11);
   plain(i18n::TF("settings.about_author", { std::wstring(L"PeerLessSoul") }), W(theme::TEXT), px11);
   // 项目源码（超链接）
@@ -101,21 +78,6 @@ float DrawAboutBlock(Draw* d, float x, float y, float w, const AppSnapshot& s, i
     const float lw = MeasureText(label, px11, 400);
     if (d) d->Text(label, x, cy, lw + 2.0f, lh, W(theme::MUTED), px11, 400, 0, 2);
     link(x + lw, kRepoUrl, kHitAboutLinkBase);
-    cy += lh + gap;
-  }
-  // 引用资源：每条一行描述 + 一行 GitHub 链接
-  plain(i18n::T("settings.about_refs"), W(theme::DIM), px10);
-  int id = kHitAboutLinkBase + 1;
-  for (const AboutRef& r : kAboutRefs) {
-    plain(L"\u00b7 " + i18n::T(r.desc_key), W(theme::MUTED), px11);
-    float lx = x + 12.0f;
-    link(lx, r.url, id++);
-    if (r.url2) {
-      lx += MeasureText(r.url, px11, 400) + 6.0f;
-      if (d) d->Text(L"\u00b7", lx, cy, 12.0f, lh, W(theme::DIM), px11, 400, 0, 2);
-      lx += 14.0f;
-      link(lx, r.url2, id++);
-    }
     cy += lh + gap;
   }
   return cy - y;
@@ -293,8 +255,8 @@ class SettingsPage : public Page {
 
     // ---- 其他 ----
     {
-      // 关于块按内容实际高度测量（多行 + 引用资源链接），卡片高度随之增长
-      const float aboutH = DrawAboutBlock(nullptr, env.x + 130.0f, 0.0f, cw - 150.0f, s, px11, px10, nullptr, 0);
+      // 关于块按内容实际高度测量（多行），卡片高度随之增长
+      const float aboutH = DrawAboutBlock(nullptr, env.x + 130.0f, 0.0f, cw - 150.0f, s, px11, nullptr, 0);
       const float h = 228.0f + aboutH + 14.0f;
       DrawCard(d, env.x, y, cw, h);
       d.Text(i18n::T("settings.sec_other"), env.x + 20.0f, y + 10.0f, 120.0f, 22.0f, W(theme::MUTED), px11, 600, 0, 2);
@@ -474,7 +436,7 @@ class SettingsPage : public Page {
       }
       ry += 48.0f;
       d.Text(i18n::T("settings.about"), env.x + 20.0f, ry, 120.0f, 26.0f, W(theme::TEXT), px13, 400, 0, 2);
-      DrawAboutBlock(&d, env.x + 130.0f, ry, cw - 150.0f, s, px11, px10, &hits_, hover_);
+      DrawAboutBlock(&d, env.x + 130.0f, ry, cw - 150.0f, s, px11, &hits_, hover_);
       y += h + 12.0f;
     }
 

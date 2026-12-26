@@ -67,7 +67,7 @@ Other clients ship feature conferences. We ship a proxy switch.
 - Top card: "System proxy / TUN mode" switches; the TUN row shows inline service state and an "Install service / Uninstall" button
 - **Basic**: mixed port (1–65535), allow LAN, TUN stack (System / gVisor / Mixed, with `?` tooltip), system proxy bypass (with `?` tooltip), deduplicated node group
 - **Startup**: launch at login, silent start
-- **Other**: language (简体中文 / English), data directory (open), core version (check / download / install & restart core), GeoIP data (check / update), **About** (multi-line: version and derivative notice, author `PeerLessSoul`, clickable GitHub links to source and credits)
+- **Other**: language (简体中文 / English), data directory (open), core version (check / download / install & restart core), GeoIP data (check / update), **About** (multi-line: version and GPL license, author `PeerLessSoul`, clickable GitHub link to the source)
 
 ![Settings page](docs/screenshots/en/settings.png)
 
@@ -197,38 +197,19 @@ tests\               test scripts and reports
 CHANGELOG.md         changelog
 ```
 
-## About (Settings → About) and credits
+## About (Settings → About)
 
 Settings → Other → "About" is multi-line (links are accent-colored and underlined, highlight on hover with a hand cursor and open in your default browser; `<version>` is the current build version from `res\app.rc`):
 
 ```
-Clash Verge Slim <version> · Unofficial derivative of clash-verge-rev · GPL-3.0-only
+Clash Verge Slim <version> · GPL-3.0-only
 Author: PeerLessSoul
 Source: https://github.com/CNKM/clash-verge-slim
-Credits (click a link to open its repository)
-· clash-verge-rev — upstream origin · GPL-3.0-only
-  https://github.com/clash-verge-rev/clash-verge-rev
-· mihomo — proxy / TUN core · GPL-3.0 · ships unmodified official Windows amd64 binary
-  https://github.com/MetaCubeX/mihomo
-· meta-rules-dat — GeoIP data (geoip.dat / geosite.dat / geoip.metadb) · GPL-3.0
-  https://github.com/MetaCubeX/meta-rules-dat
-· yaml-cpp 0.8.0 — YAML · MIT; nlohmann/json 3.12.0 — JSON · MIT
-  https://github.com/jbeder/yaml-cpp · https://github.com/nlohmann/json
 ```
 
 ![Settings "About" section (English)](docs/screenshots/en/settings-about.png)
 
 Chinese UI: [docs/screenshots/settings-about.png](docs/screenshots/settings-about.png).
-
-Credits in detail:
-
-| Component | Address | License | Use |
-| --- | --- | --- | --- |
-| clash-verge-rev | <https://github.com/clash-verge-rev/clash-verge-rev> | GPL-3.0-only | Upstream origin: product idea and UI information architecture |
-| mihomo (Clash.Meta) | <https://github.com/MetaCubeX/mihomo> | GPL-3.0 | Proxy / TUN core, shipped as the unmodified official Windows amd64 binary (renamed `verge-mihomo.exe`, v1.19.36) |
-| meta-rules-dat | <https://github.com/MetaCubeX/meta-rules-dat> | GPL-3.0 | GeoIP data (`geoip.dat` / `geosite.dat` / `geoip.metadb`) |
-| yaml-cpp 0.8.0 | <https://github.com/jbeder/yaml-cpp> | MIT | statically linked, YAML reading/writing |
-| nlohmann/json 3.12.0 | <https://github.com/nlohmann/json> | MIT | header-only, JSON encoding/decoding for the control API and named pipe |
 
 Project home: **<https://github.com/CNKM/clash-verge-slim>** (source, issues, releases), author **PeerLessSoul**; full third-party notices in `NOTICE`.
 

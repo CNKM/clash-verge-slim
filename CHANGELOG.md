@@ -2,6 +2,7 @@
 
 ## 未发布（开发中）
 
+- **关于区精简**：设置页「关于」去掉「基于 clash-verge-rev 的非官方衍生」字样与「引用资源」整块（4 条资源 / 5 个链接），只保留 版本 + GPL-3.0-only、作者 `PeerLessSoul`、源码链接；删除 `settings.about_refs`、`settings.about_ref_verge`、`settings.about_ref_mihomo`、`settings.about_ref_geo`、`settings.about_ref_libs` 5 个 key（中英各 266 → 261），`DrawAboutBlock` 去掉引用资源绘制与 `kAboutRefs` / `AboutRef`；README 关于节同步精简（删引用资源明细表），重截中英关于区截图，重新生成 docx。
 - **README 双语重写**：`README.md` 改为开篇「为什么做这个」的新结构（立场：现有客户端太庞大、启动慢、响应慢、功能堆在一处；只要代理、要快；激进幽默行文），新增英文镜像 `README.en.md`（顶部 `简体中文 | English` 互链，英文版用 `docs/screenshots/en` 截图）；按 home README 第九节去掉写死的版本号（产物名改 `clash-verge-slim-v<version>-win64.zip`，关于区示例用 `<version>`）；`check_readme_links.py` 扩为同时校验两份 README 的相对链接 / 图片与章节层级对应；新增「只做 Windows，别问跨平台」小节（Windows 10/11 x64 原生，一个平台一个原生实现，要 Linux 就另写原生 Linux 版），对照表与已知限制同步补行；非官方衍生声明与作者 / 仓库 / 发布页从开头移到「许可」节（开头直接进入「为什么做这个」）。
 
 ## 2026-12-26 上午（续）· 关于区多行 + 超链接 + 代码整理

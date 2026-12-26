@@ -67,7 +67,7 @@ Windows 原生，就这一句：Win32 + Direct3D 11 + Direct2D 1.1 + DirectWrite
 - 顶部「系统代理 / TUN 模式」开关卡；TUN 行内联服务状态与「安装服务 / 卸载」按钮
 - **基础**：混合端口（1–65535）、允许局域网连接、TUN 栈（系统 / gVisor / 混合，带 `?` 说明浮层）、系统代理绕过（带 `?` 说明浮层）、去重节点分组
 - **启动**：开机自启、静默启动
-- **其他**：语言（简体中文 / English）、数据目录（打开）、核心版本（检查更新 / 下载更新 / 安装并重启核心）、GeoIP 数据（检查 / 更新数据）、**关于**（多行：版本与衍生声明、作者 `PeerLessSoul`、源码与引用资源的可点击 GitHub 超链接）
+- **其他**：语言（简体中文 / English）、数据目录（打开）、核心版本（检查更新 / 下载更新 / 安装并重启核心）、GeoIP 数据（检查 / 更新数据）、**关于**（多行：版本与 GPL 许可、作者 `PeerLessSoul`、源码的可点击 GitHub 超链接）
 
 ![设置页](docs/screenshots/settings.png)
 
@@ -197,38 +197,19 @@ tests\               测试脚本与报告
 CHANGELOG.md         更新记录
 ```
 
-## 关于（设置 → 关于）与引用资源
+## 关于（设置 → 关于）
 
 设置 → 其他 →「关于」为多行显示（链接为强调色 + 下划线，悬停高亮并显示手型光标，点击用默认浏览器打开；`<version>` 为当前构建版本，取自 `res\app.rc`）：
 
 ```
-Clash Verge Slim <version> · 基于 clash-verge-rev 的非官方衍生 · GPL-3.0-only
+Clash Verge Slim <version> · GPL-3.0-only
 作者：PeerLessSoul
 源码：https://github.com/CNKM/clash-verge-slim
-引用资源（点击链接打开对应仓库）
-· clash-verge-rev — 上游衍生来源 · GPL-3.0-only
-  https://github.com/clash-verge-rev/clash-verge-rev
-· mihomo — 代理 / TUN 内核 · GPL-3.0 · 随发布附带未修改的官方 Windows amd64 二进制
-  https://github.com/MetaCubeX/mihomo
-· meta-rules-dat — GeoIP 数据（geoip.dat / geosite.dat / geoip.metadb）· GPL-3.0
-  https://github.com/MetaCubeX/meta-rules-dat
-· yaml-cpp 0.8.0 — YAML 读写 · MIT；nlohmann/json 3.12.0 — JSON 编解码 · MIT
-  https://github.com/jbeder/yaml-cpp · https://github.com/nlohmann/json
 ```
 
 ![设置页「关于」区（简体中文）](docs/screenshots/settings-about.png)
 
 英文界面：[docs/screenshots/en/settings-about.png](docs/screenshots/en/settings-about.png)。
-
-引用资源明细：
-
-| 资源 | 地址 | 许可 | 用途 |
-| --- | --- | --- | --- |
-| clash-verge-rev | <https://github.com/clash-verge-rev/clash-verge-rev> | GPL-3.0-only | 上游衍生来源：产品思路与界面信息架构 |
-| mihomo（Clash.Meta） | <https://github.com/MetaCubeX/mihomo> | GPL-3.0 | 代理 / TUN 内核，随发布附带未修改的官方 Windows amd64 二进制（重命名为 `verge-mihomo.exe`，v1.19.36） |
-| meta-rules-dat | <https://github.com/MetaCubeX/meta-rules-dat> | GPL-3.0 | GeoIP 数据（`geoip.dat` / `geosite.dat` / `geoip.metadb`） |
-| yaml-cpp 0.8.0 | <https://github.com/jbeder/yaml-cpp> | MIT | 静态链接，YAML 读写 |
-| nlohmann/json 3.12.0 | <https://github.com/nlohmann/json> | MIT | 头文件内联，控制接口与命名管道 JSON 编解码 |
 
 本项目地址：**<https://github.com/CNKM/clash-verge-slim>**（源码、Issue、Releases），作者 **PeerLessSoul**；完整第三方声明见 `NOTICE`。
 

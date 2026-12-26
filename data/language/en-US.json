@@ -145,7 +145,7 @@
   "settings.geo_updating": "Updating {0}% ({1} / {2})",
   "settings.geo_updating_btn": "Updating {0}%",
   "settings.about": "About",
-  "settings.about_line": "Clash Verge Slim {0} · Unofficial derivative of clash-verge-rev · GPL-3.0-only",
+  "settings.about_line": "Clash Verge Slim {0} · GPL-3.0-only",
   "settings.tun_tip_title": "TUN stack",
   "settings.tun_tip_system": "System: Windows kernel TCP/IP stack — fastest, lowest CPU; the default choice for most cases.",
   "settings.tun_tip_gvisor": "gVisor: user-space stack — best compatibility, no system stack dependency; slightly lower throughput and higher CPU; use when the system stack misbehaves or conflicts with other network software.",
@@ -259,10 +259,5 @@
   "err.app_spawn": "Failed to start the updater",
   "err.no_app_asset": "No release package (.zip) found in release",
   "settings.about_author": "Author: {0}",
-  "settings.about_source_label": "Source: ",
-  "settings.about_refs": "Credits (click a link to open its repository)",
-  "settings.about_ref_verge": "clash-verge-rev — upstream origin · GPL-3.0-only",
-  "settings.about_ref_mihomo": "mihomo — proxy / TUN core · GPL-3.0 · ships unmodified official Windows amd64 binary",
-  "settings.about_ref_geo": "meta-rules-dat — GeoIP data (geoip.dat / geosite.dat / geoip.metadb) · GPL-3.0",
-  "settings.about_ref_libs": "yaml-cpp 0.8.0 — YAML · MIT; nlohmann/json 3.12.0 — JSON · MIT"
+  "settings.about_source_label": "Source: "
 }
