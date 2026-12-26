@@ -207,6 +207,7 @@ void AppController::HandleCoreLost() {
     proxies_ = ProxiesSnapshot{};
     proxies_valid_ = false;
     delays_.clear();
+    auto_group_tested_ = false;
     current_node_.clear();
     current_node_group_.clear();
     if (settings_.tun) {
@@ -322,6 +323,17 @@ void AppController::RefreshProxiesInternal() {
     proxies_valid_ = true;
   }
   RecomputeCurrentNode();
+  // 启动（或核心重新就绪）后首次拿到分组：自动测速默认分组（代理页默认显示的第一个分组），
+  // 测完按延迟升序重排，用户可直接选延迟最低的节点。每次核心就绪只自动测一次。
+  std::wstring auto_group;
+  {
+    std::lock_guard<std::mutex> lk(mu_);
+    if (!auto_group_tested_ && !proxies_.groups.empty()) {
+      auto_group_tested_ = true;
+      auto_group = proxies_.groups[0].name;
+    }
+  }
+  if (!auto_group.empty() && !quitting_.load()) TestGroupDelayInternal(auto_group);
 }
 
 void AppController::StartTraffic() {
@@ -527,6 +539,7 @@ void AppController::StopCoreInternal() {
     proxies_ = ProxiesSnapshot{};
     proxies_valid_ = false;
     delays_.clear();
+    auto_group_tested_ = false;
     current_node_.clear();
     current_node_group_.clear();
     if (settings_.system_proxy) {
@@ -579,7 +592,11 @@ void AppController::SetModeInternal(const std::wstring& mode) {
   { std::lock_guard<std::mutex> lk(mu_); st = state_; }
   if (st == CoreState::Running && client_) {
     const ApiResult r = client_->SetMode(mode);
-    if (!r.ok) PushNotice(3, i18n::TF("notice.mode_switch_failed", { toWide(r.error) }));
+    if (!r.ok) {
+      PushNotice(3, i18n::TF("notice.mode_switch_failed", { toWide(r.error) }));
+    } else {
+      client_->CloseAllConnections();  // 切模式后断开已有连接，新连接按新模式走
+    }
   }
 }
 
@@ -613,6 +630,9 @@ void AppController::SelectProxyInternal(const std::wstring& group, const std::ws
     }
     for (const auto& t : targets) client_->SelectProxy(t, node);
   }
+  // 切节点后断开已有连接：系统代理地址不变，新连接自动走新节点；旧连接（HTTP/2 keep-alive 等）会黏在旧节点上，
+  // 主动断开后浏览器下一个请求立刻用新节点，不用关浏览器。
+  client_->CloseAllConnections();
   RefreshProxiesInternal();
   PushNotice(1, i18n::TF("notice.node_switched", { node }), 0, 5000);
 }
@@ -867,7 +887,11 @@ void AppController::ApplySettingsInternal(const Settings& s) {
   const bool runtimeChanged = merged.mixed_port != old.mixed_port || merged.allow_lan != old.allow_lan ||
                               merged.tun_stack != old.tun_stack || merged.mode != old.mode ||
                               merged.controller_port != old.controller_port || merged.log_level != old.log_level ||
-                              merged.dedup_group != old.dedup_group;
+                              merged.dedup_group != old.dedup_group ||
+                              merged.perf_tcp_concurrent != old.perf_tcp_concurrent ||
+                              merged.perf_geodata_standard != old.perf_geodata_standard ||
+                              merged.perf_find_process_off != old.perf_find_process_off ||
+                              merged.perf_disable_ipv6 != old.perf_disable_ipv6;
   if (runtimeChanged) {
     CoreState st;
     { std::lock_guard<std::mutex> lk(mu_); st = state_; }

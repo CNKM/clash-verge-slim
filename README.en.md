@@ -48,9 +48,10 @@ Other clients ship feature conferences. We ship a proxy switch.
 ### Proxy
 - Group chips: ordered as in the subscription's `proxy-groups` (built-in `GLOBAL` last), color emoji group names supported
 - **Deduplicated node group**: unique nodes from the subscription are collected into one group placed first; picking a node there syncs it to the other selectable groups (skipping groups starting with DIRECT / REJECT, automatic groups and GLOBAL); can be toggled in Settings
+- **Switching a node drops old connections**: after a node or mode switch the existing connections in the core are closed (`DELETE /connections`), so keep-alive connections do not stick to the old node — no need to restart the browser, the next request uses the new node
 - Node list: selected mark, type, latency, per-node latency test; hand cursor on the whole row
 - Search nodes (keyword filter)
-- **Test current group**: 8 threads in parallel, latency written back per node, list re-sorted live by ascending latency; while running the button reads `Testing…` and is disabled; completion toast disappears after 5 seconds
+- **Test current group**: 8 threads in parallel, latency written back per node, list re-sorted live by ascending latency; while running the button reads `Testing…` and is disabled; completion toast disappears after 5 seconds; right after startup, once the core is ready and groups arrive, the default group (the first group; the deduplicated nodes group when enabled) is tested automatically — once per core start
 - Automatic groups (url-test etc.) cannot be switched manually — clicking explains why
 - Scrollbars on all three pages can be dragged with the mouse
 
@@ -64,12 +65,15 @@ Other clients ship feature conferences. We ship a proxy switch.
 ![Profiles page](docs/screenshots/en/profiles.png)
 
 ### Settings
-- Top card: "System proxy / TUN mode" switches; the TUN row shows inline service state and an "Install service / Uninstall" button
+- Top card: "System proxy / TUN mode" switches; the TUN row shows inline service state and an "Install service / Uninstall" button; toggling the system proxy also refreshes WinINet and broadcasts `WM_SETTINGCHANGE` (Internet Settings), so an already running browser (Edge / Chrome) uses the proxy right away without a restart
 - **Basic**: mixed port (1–65535), allow LAN, TUN stack (System / gVisor / Mixed, with `?` tooltip), system proxy bypass (with `?` tooltip), deduplicated node group
+- **Performance** (a small hint line under each label, all on by default): concurrent dial (`tcp-concurrent`), fast GeoIP lookup (`geodata-loader: standard`), skip process lookup (`find-process-mode: off` when rules have no `PROCESS-*`), disable IPv6 without an IPv6 route, quiet core log (`log-level: warning`)
 - **Startup**: launch at login, silent start
 - **Other**: language (简体中文 / English), data directory (open), core version (check / download / install & restart core), GeoIP data (check / update), **About** (multi-line: version and GPL license, author `PeerLessSoul`, clickable GitHub link to the source)
 
 ![Settings page](docs/screenshots/en/settings.png)
+
+![Settings page "Performance" card](docs/screenshots/en/settings-perf.png)
 
 ### Status bar
 - Core state: while running shows only a green dot + `Core running`; when stopped / starting / failed shows `Start / Starting… / Retry` — no stop button, no controller port
@@ -103,7 +107,7 @@ Chinese UI screenshots: [`docs/screenshots/`](docs/screenshots/).
 - Tray menu: Show window, System proxy, TUN mode, Mode (Rule / Global / Direct), Quit
 - The close button hides to tray; only tray → Quit stops the core, restores system proxy, turns off TUN and exits
 - Startup toast: a self-drawn card in the bottom-right (icon + "Clash Verge Slim / Started", auto-dismiss after 3.5 s, click to show the window)
-- Single instance; borderless self-drawn window; window position / size remembered; DPI aware
+- Single instance; borderless self-drawn window (title bar has only minimize / close — no maximize; resize from any edge); window position / size remembered; DPI aware
 - "Tinted fox" icons: the same white fox tinted by state; the tray follows System proxy / TUN × Rule·Global·Direct, plus off and TUN-only states; the app icon (title bar / taskbar / toast) is the `#9B8CFF` variant
 
 ![Icon and tray states](docs/icons.png)

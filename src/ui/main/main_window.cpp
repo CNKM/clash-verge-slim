@@ -41,7 +41,6 @@ constexpr UINT kCmdTrayModeDirect = 1022;
 constexpr UINT_PTR kTimerRefresh = 103;
 constexpr int kHotNone = 0;
 constexpr int kHotMin = 1;
-constexpr int kHotMax = 2;
 constexpr int kHotClose = 3;
 constexpr int kHotNavBase = 10;
 constexpr int kHotAppUpdate = 20;
@@ -54,7 +53,7 @@ constexpr float kMinDesignH = 540.0f;
 constexpr float kSidebarW = 140.0f;
 constexpr float kNavItemH = 42.0f;
 constexpr float kStatusH = 28.0f;
-constexpr float kTitleBtnArea = 46.0f * 3.0f;
+constexpr float kTitleBtnArea = 46.0f * 2.0f;  // 最小化 + 关闭（无最大化按钮）
 
 bool PointIn(const RectF& r, float x, float y) {
   return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
@@ -177,19 +176,16 @@ bool MainWindow::CreateWindowAndHost(HINSTANCE inst) {
   int winW = static_cast<int>(std::lround(kDesignW * uiScale_ * di.renderScale));
   int winH = static_cast<int>(std::lround(kDesignH * uiScale_ * di.renderScale));
   int x = 0, y = 0;
-  bool startMax = false;
   const platform::WindowGeometry g = platform::load_geometry(uiIni_);
   if (g.valid && platform::geometry_visible(g)) {
     x = g.x;
     y = g.y;
     winW = g.w;
     winH = g.h;
-    startMax = g.maximized;
     geometryApplied_ = true;
   } else {
     CenterWindow(winW, winH, &x, &y);
   }
-  normalRect_ = RECT{ x, y, x + winW, y + winH };
 
   WNDCLASSEXW wc{ sizeof(wc) };
   wc.style = CS_DBLCLKS;
@@ -225,8 +221,6 @@ bool MainWindow::CreateWindowAndHost(HINSTANCE inst) {
 
   AddTrayIcon();
 
-  if (startMax) ApplyMaximized(true);
-
   Log(L"init ok: sysDpi=%.2f renderScale=%.2f fontScale=%.2f logical=%.1fx%.1f pixel=%ux%u appDir=%s",
       host_.dpi().systemScale, host_.dpi().renderScale, host_.dpi().fontScale, host_.logicalW(), host_.logicalH(),
       host_.pixelW(), host_.pixelH(), appDir_.c_str());
@@ -255,8 +249,7 @@ void MainWindow::ComputeLayout() {
   const float bw = 46.0f, bh = 32.0f;
   const float bcy = 1.0f + (tbH_ - bh) * 0.5f;
   btnClose_ = RectF{ w_ - 1.0f - bw, bcy, bw, bh };
-  btnMax_ = RectF{ w_ - 1.0f - bw * 2.0f, bcy, bw, bh };
-  btnMin_ = RectF{ w_ - 1.0f - bw * 3.0f, bcy, bw, bh };
+  btnMin_ = RectF{ w_ - 1.0f - bw * 2.0f, bcy, bw, bh };
 
   sidebar_ = RectF{ 1.0f, 1.0f + tbH_, kSidebarW, std::max(10.0f, h_ - 2.0f - tbH_ - kStatusH) };
   const float navX = sidebar_.x + 10.0f;
@@ -295,7 +288,7 @@ void MainWindow::RenderFrame() {
 void MainWindow::PaintScene(CanvasDrawingSession const& ds, float w, float h) {
   Draw d(ds, DeviceFromSession(ds), fontScale_, w, h);
   ComputeLayout();
-  const float radius = maximized_ ? 0.0f : theme::WINDOW_RADIUS;
+  const float radius = theme::WINDOW_RADIUS;
 
   d.FillRound(0.0f, 0.0f, w_, h_, radius, W(theme::BG));
   d.StrokeRound(0.0f, 0.0f, w_, h_, radius, W(theme::BORDER), 1.0f);
@@ -351,12 +344,11 @@ void MainWindow::DrawTitleBar(Draw& d) {
   d.Text(L"Clash Verge Slim", textX, tbY, 220.0f, tbH_, W(theme::TEXT), titlePx, 600, 0, 2);
 
   DrawWinButtonGlyph(d, btnMin_, 0, hot_ == kHotMin);
-  DrawWinButtonGlyph(d, btnMax_, 1, hot_ == kHotMax);
   DrawWinButtonGlyph(d, btnClose_, 2, hot_ == kHotClose);
 }
 
 void MainWindow::DrawSidebar(Draw& d) {
-  const float r = maximized_ ? 0.0f : theme::WINDOW_RADIUS - 1.0f;
+  const float r = theme::WINDOW_RADIUS - 1.0f;
   d.FillRoundCorners(sidebar_.x, sidebar_.y, sidebar_.w, sidebar_.h, 0.0f, 0.0f, 0.0f, r, W(theme::SIDEBAR_BG));
   for (int i = 0; i < static_cast<int>(PageId::Count); ++i) {
     const bool active = static_cast<int>(page_) == i;
@@ -443,7 +435,7 @@ void MainWindow::DrawStatusBar(Draw& d) {
   statusHits_.clear();
   statusTips_.clear();
   const AppSnapshot s = AppController::Instance().Snapshot();
-  const float r = maximized_ ? 0.0f : theme::WINDOW_RADIUS - 1.0f;
+  const float r = theme::WINDOW_RADIUS - 1.0f;
   d.FillRoundCorners(statusBar_.x, statusBar_.y, statusBar_.w, statusBar_.h, 0.0f, 0.0f, r, r,
                      W(theme::SIDEBAR_BG));
 
@@ -737,46 +729,17 @@ void MainWindow::ShowTrayMenu() {
   DestroyMenu(m);
 }
 
-void MainWindow::ToggleMax() {
-  ApplyMaximized(!maximized_);
-}
-
-void MainWindow::ApplyMaximized(bool on) {
-  if (!hwnd_) return;
-  if (on) {
-    if (!maximized_) GetWindowRect(hwnd_, &normalRect_);
-    HMONITOR mon = MonitorFromWindow(hwnd_, MONITOR_DEFAULTTONEAREST);
-    MONITORINFO mi{ sizeof(mi) };
-    if (GetMonitorInfoW(mon, &mi)) {
-      SetWindowPos(hwnd_, nullptr, mi.rcWork.left, mi.rcWork.top, mi.rcWork.right - mi.rcWork.left,
-                   mi.rcWork.bottom - mi.rcWork.top, SWP_NOZORDER | SWP_NOACTIVATE);
-    }
-    maximized_ = true;
-  } else {
-    if (normalRect_.right > normalRect_.left && normalRect_.bottom > normalRect_.top) {
-      SetWindowPos(hwnd_, nullptr, normalRect_.left, normalRect_.top, normalRect_.right - normalRect_.left,
-                   normalRect_.bottom - normalRect_.top, SWP_NOZORDER | SWP_NOACTIVATE);
-    }
-    maximized_ = false;
-  }
-  Invalidate();
-}
-
 void MainWindow::SaveGeometry() {
   if (!hwnd_ || uiIni_.empty()) return;
   platform::WindowGeometry g;
   RECT rc{};
-  if (maximized_) {
-    rc = normalRect_;
-  } else {
-    if (IsIconic(hwnd_)) return;
-    GetWindowRect(hwnd_, &rc);
-  }
+  if (IsIconic(hwnd_)) return;
+  GetWindowRect(hwnd_, &rc);
   g.x = rc.left;
   g.y = rc.top;
   g.w = rc.right - rc.left;
   g.h = rc.bottom - rc.top;
-  g.maximized = maximized_;
+  g.maximized = false;  // 不支持最大化：始终按普通窗口保存
   g.valid = (g.w > 0 && g.h > 0);
   if (g.valid) platform::save_geometry(uiIni_, g);
 }
@@ -890,28 +853,24 @@ LRESULT MainWindow::HandleMessage(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
       RECT rc{};
       GetClientRect(hwnd, &rc);
       const int cw = rc.right, ch = rc.bottom;
-      if (!maximized_) {
-        const int b = std::max(1, static_cast<int>(std::lround(theme::RESIZE_BORDER * scale)));
-        const bool left = pt.x < b, right = pt.x >= cw - b, top = pt.y < b, bottom = pt.y >= ch - b;
-        if (top && left) return HTTOPLEFT;
-        if (top && right) return HTTOPRIGHT;
-        if (bottom && left) return HTBOTTOMLEFT;
-        if (bottom && right) return HTBOTTOMRIGHT;
-        if (left) return HTLEFT;
-        if (right) return HTRIGHT;
-        if (top) return HTTOP;
-        if (bottom) return HTBOTTOM;
-      }
+      const int b = std::max(1, static_cast<int>(std::lround(theme::RESIZE_BORDER * scale)));
+      const bool left = pt.x < b, right = pt.x >= cw - b, top = pt.y < b, bottom = pt.y >= ch - b;
+      if (top && left) return HTTOPLEFT;
+      if (top && right) return HTTOPRIGHT;
+      if (bottom && left) return HTBOTTOMLEFT;
+      if (bottom && right) return HTBOTTOMRIGHT;
+      if (left) return HTLEFT;
+      if (right) return HTRIGHT;
+      if (top) return HTTOP;
+      if (bottom) return HTBOTTOM;
       const float dx = pt.x / scale, dy = pt.y / scale;
       ComputeLayout();
-      if (!maximized_ && dy < tbH_ && dx < w_ - kTitleBtnArea) return HTCAPTION;
+      if (dy < tbH_ && dx < w_ - kTitleBtnArea) return HTCAPTION;
       return HTCLIENT;
     }
-    case WM_NCLBUTTONDBLCLK:
-      if (wp == HTCAPTION) {
-        ToggleMax();
-        return 0;
-      }
+    case WM_SYSCOMMAND:
+      // 不支持最大化：忽略 SC_MAXIMIZE（Win+Up / 系统命令等）
+      if ((wp & 0xFFF0) == SC_MAXIMIZE) return 0;
       break;
     case WM_NCLBUTTONDOWN: {
       const UINT hit = static_cast<UINT>(wp);
@@ -986,8 +945,6 @@ LRESULT MainWindow::HandleMessage(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
       int hot = kHotNone;
       if (PointIn(btnMin_, mouseX_, mouseY_)) {
         hot = kHotMin;
-      } else if (PointIn(btnMax_, mouseX_, mouseY_)) {
-        hot = kHotMax;
       } else if (PointIn(btnClose_, mouseX_, mouseY_)) {
         hot = kHotClose;
       } else {
@@ -1065,10 +1022,6 @@ LRESULT MainWindow::HandleMessage(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
       }
       if (PointIn(btnMin_, mx, my)) {
         ShowWindow(hwnd, SW_MINIMIZE);
-        return 0;
-      }
-      if (PointIn(btnMax_, mx, my)) {
-        ToggleMax();
         return 0;
       }
       for (int i = 0; i < static_cast<int>(PageId::Count); ++i) {

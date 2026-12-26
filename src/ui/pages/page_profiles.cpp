@@ -31,10 +31,14 @@ class ProfilesPage : public Page {
     const float cw = env.w;
 
     d.Text(i18n::T("profiles.title"), env.x, env.y, 120.0f, 30.0f, W(theme::TEXT), d.Px(20), 600, 0, 2);
-    const RectF btnUrl{ env.x + cw - 104.0f, env.y + 2.0f, 104.0f, 30.0f };
-    const RectF btnFile{ btnUrl.x - 8.0f - 96.0f, env.y + 2.0f, 96.0f, 30.0f };
-    DrawButton(d, btnUrl, i18n::T("profiles.from_url"), 0, hover_ == 10, false);
-    DrawButton(d, btnFile, i18n::T("profiles.from_file"), 1, hover_ == 11, false);
+    const std::wstring fromUrl = i18n::T("profiles.from_url");
+    const std::wstring fromFile = i18n::T("profiles.from_file");
+    const float wUrl = FitButtonW(d, fromUrl, 600, 104.0f);
+    const float wFile = FitButtonW(d, fromFile, 400, 96.0f);
+    const RectF btnUrl{ env.x + cw - wUrl, env.y + 2.0f, wUrl, 30.0f };
+    const RectF btnFile{ btnUrl.x - 8.0f - wFile, env.y + 2.0f, wFile, 30.0f };
+    DrawButton(d, btnUrl, fromUrl, 0, hover_ == 10, false);
+    DrawButton(d, btnFile, fromFile, 1, hover_ == 11, false);
     hits_.push_back({ btnUrl, 10 });
     hits_.push_back({ btnFile, 11 });
 
@@ -55,10 +59,14 @@ class ProfilesPage : public Page {
       hits_.push_back({ ir, 12 });
       d.Text(i18n::T("profiles.url_hint"), env.x + 16.0f, y + 68.0f, cw - 200.0f, 18.0f,
              W(theme::DIM), d.Px(10), 400, 0, 2);
-      const RectF okR{ env.x + cw - 16.0f - 104.0f, y + 70.0f, 104.0f, 30.0f };
-      const RectF cancelR{ okR.x - 8.0f - 72.0f, okR.y, 72.0f, 30.0f };
-      DrawButton(d, cancelR, i18n::T("common.cancel"), 1, hover_ == 13, false);
-      DrawButton(d, okR, i18n::T("profiles.import_update"), 0, hover_ == 14, urlText_.empty());
+      const std::wstring urlOk = i18n::T("profiles.import_update");
+      const std::wstring urlCancel = i18n::T("common.cancel");
+      const float urlOkW = FitButtonW(d, urlOk, 600, 104.0f);
+      const float urlCancelW = FitButtonW(d, urlCancel, 400, 72.0f);
+      const RectF okR{ env.x + cw - 16.0f - urlOkW, y + 70.0f, urlOkW, 30.0f };
+      const RectF cancelR{ okR.x - 8.0f - urlCancelW, okR.y, urlCancelW, 30.0f };
+      DrawButton(d, cancelR, urlCancel, 1, hover_ == 13, false);
+      DrawButton(d, okR, urlOk, 0, hover_ == 14, urlText_.empty());
       hits_.push_back({ cancelR, 13 });
       hits_.push_back({ okR, 14 });
       y += h + 12.0f;
@@ -113,7 +121,19 @@ class ProfilesPage : public Page {
         } else {
           sub += i18n::T("profiles.expire_none");
         }
-        const float subW = cw - 32.0f - 300.0f;
+        // 右侧按钮宽度按文字实测（英文 Delete / Set current / Updating 等不溢出），副文本让出按钮区
+        const std::wstring delLbl = i18n::T("profiles.delete");
+        const std::wstring editLbl = i18n::T("profiles.edit");
+        const std::wstring setLbl = i18n::T("profiles.set_current");
+        const std::wstring updLbl = p.updating ? i18n::T("profiles.updating") : i18n::T("profiles.update");
+        const float delW = FitButtonW(d, delLbl, 400, 56.0f);
+        const float editW = FitButtonW(d, editLbl, 400, 56.0f);
+        const float setW = FitButtonW(d, setLbl, 400, 80.0f);
+        const float updW = FitButtonW(d, updLbl, 400, 64.0f);
+        float btnTotal = delW + 8.0f + editW + 8.0f;
+        if (!p.is_current) btnTotal += setW + 8.0f;
+        if (p.type != L"local") btnTotal += updW + 8.0f;
+        const float subW = std::max(60.0f, cw - 32.0f - (btnTotal + 12.0f));
         if (ElideRight(sub, subW, d.Px(11), 400) != sub) tips_.push_back({ env.x + 16.0f, y + 36.0f, subW, 18.0f, sub });
         d.Text(ElideRight(sub, subW, d.Px(11), 400), env.x + 16.0f, y + 36.0f, subW, 18.0f,
                expired ? W(theme::RED) : W(theme::DIM), d.Px(11), 400, 0, 2);
@@ -121,23 +141,23 @@ class ProfilesPage : public Page {
         // 右侧按钮：更新 / 设为当前 / 编辑 / 删除
         // 命中 id 分段：200+i 更新、230+i 设为当前、260+i 删除、290+i 编辑（每段 30，最多 30 个订阅）
         float bx = env.x + cw - 16.0f;
-        const RectF delR{ bx - 56.0f, y + 18.0f, 56.0f, 28.0f };
-        bx -= 56.0f + 8.0f;
-        DrawButton(d, delR, i18n::T("profiles.delete"), 2, hover_ == 260 + static_cast<int>(i), false);
+        const RectF delR{ bx - delW, y + 18.0f, delW, 28.0f };
+        bx -= delW + 8.0f;
+        DrawButton(d, delR, delLbl, 2, hover_ == 260 + static_cast<int>(i), false);
         hits_.push_back({ delR, 260 + static_cast<int>(i) });
-        const RectF editR{ bx - 56.0f, y + 18.0f, 56.0f, 28.0f };
-        bx -= 56.0f + 8.0f;
-        DrawButton(d, editR, i18n::T("profiles.edit"), 1, hover_ == 290 + static_cast<int>(i), false);
+        const RectF editR{ bx - editW, y + 18.0f, editW, 28.0f };
+        bx -= editW + 8.0f;
+        DrawButton(d, editR, editLbl, 1, hover_ == 290 + static_cast<int>(i), false);
         hits_.push_back({ editR, 290 + static_cast<int>(i) });
         if (!p.is_current) {
-          const RectF setR{ bx - 80.0f, y + 18.0f, 80.0f, 28.0f };
-          bx -= 80.0f + 8.0f;
-          DrawButton(d, setR, i18n::T("profiles.set_current"), 1, hover_ == 230 + static_cast<int>(i), false);
+          const RectF setR{ bx - setW, y + 18.0f, setW, 28.0f };
+          bx -= setW + 8.0f;
+          DrawButton(d, setR, setLbl, 1, hover_ == 230 + static_cast<int>(i), false);
           hits_.push_back({ setR, 230 + static_cast<int>(i) });
         }
         if (p.type != L"local") {
-          const RectF updR{ bx - 64.0f, y + 18.0f, 64.0f, 28.0f };
-          DrawButton(d, updR, p.updating ? i18n::T("profiles.updating") : i18n::T("profiles.update"), 1, hover_ == 200 + static_cast<int>(i), p.updating);
+          const RectF updR{ bx - updW, y + 18.0f, updW, 28.0f };
+          DrawButton(d, updR, updLbl, 1, hover_ == 200 + static_cast<int>(i), p.updating);
           hits_.push_back({ updR, 200 + static_cast<int>(i) });
         }
         y += h + 12.0f;
@@ -408,10 +428,14 @@ class ProfilesPage : public Page {
     // 底部按钮
     const float btnH = 30.0f;
     const float by = my + mh - 12.0f - btnH;
-    const RectF okR{ mx + mw - 18.0f - 84.0f, by, 84.0f, btnH };
-    const RectF cancelR{ okR.x - 8.0f - 72.0f, by, 72.0f, btnH };
-    DrawButton(d, cancelR, i18n::T("common.cancel"), 1, hover_ == 54, false);
-    DrawButton(d, okR, i18n::T("profiles.save"), 0, hover_ == 53, false);
+    const std::wstring saveLbl = i18n::T("profiles.save");
+    const std::wstring cancelLbl = i18n::T("common.cancel");
+    const float saveW = FitButtonW(d, saveLbl, 600, 84.0f);
+    const float cancelW = FitButtonW(d, cancelLbl, 400, 72.0f);
+    const RectF okR{ mx + mw - 18.0f - saveW, by, saveW, btnH };
+    const RectF cancelR{ okR.x - 8.0f - cancelW, by, cancelW, btnH };
+    DrawButton(d, cancelR, cancelLbl, 1, hover_ == 54, false);
+    DrawButton(d, okR, saveLbl, 0, hover_ == 53, false);
     hits_.push_back({ cancelR, 54 });
     hits_.push_back({ okR, 53 });
   }

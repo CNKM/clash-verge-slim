@@ -50,7 +50,7 @@ struct GroupView {
   std::vector<NodeView> nodes;
 };
 
-inline constexpr wchar_t kAppVersion[] = L"0.1.0";
+inline constexpr wchar_t kAppVersion[] = L"0.1.1";
 
 struct AppSnapshot {
   CoreState core_state = CoreState::Stopped;
@@ -207,6 +207,7 @@ class AppController {
   bool proxies_valid_ = false;
   std::map<std::wstring, int> delays_;
   std::wstring testing_group_;
+  bool auto_group_tested_ = false;  // 本次核心就绪后已自动测速默认分组（第一个分组）
   std::vector<std::wstring> group_order_;  // 订阅 proxy-groups 顺序（芯片从左到右）
   // 内核文件与更新
   int core_update_state_ = 0;

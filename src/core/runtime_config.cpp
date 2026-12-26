@@ -4,6 +4,8 @@
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
+#include <winsock2.h>
+#include <ws2tcpip.h>
 #include <windows.h>
 #include <bcrypt.h>
 
@@ -39,6 +41,41 @@ bool scalarBool(const YAML::Node& n, bool def) {
     if (!n || !n.IsScalar()) return def;
     try { return n.as<bool>(); } catch (...) { return def; }
 }
+
+// 规则里是否有 PROCESS-* 类规则（有则保留 mihomo 默认的进程匹配）
+bool rulesNeedProcess(const YAML::Node& rules) {
+    if (!rules || !rules.IsSequence()) return false;
+    for (const auto& r : rules) {
+        if (!r.IsScalar()) continue;
+        std::string t;
+        try { t = r.as<std::string>(); } catch (...) { continue; }
+        if (t.find("PROCESS-") != std::string::npos) return true;
+    }
+    return false;
+}
+
+// 本机是否有可用的全局 IPv6 路由（无则强制关闭 ipv6，避免 IPv6 解析/连接拖慢）
+bool localHasIpv6Route() {
+    WSADATA wd;
+    if (WSAStartup(MAKEWORD(2, 2), &wd) != 0) return false;
+    bool ok = false;
+    SOCKET s = socket(AF_INET6, SOCK_DGRAM, IPPROTO_UDP);
+    if (s != INVALID_SOCKET) {
+        sockaddr_in6 dst{};
+        dst.sin6_family = AF_INET6;
+        dst.sin6_port = htons(53);
+        if (InetPtonA(AF_INET6, "2400:3200::1", &dst.sin6_addr) == 1 &&
+            connect(s, reinterpret_cast<const sockaddr*>(&dst), sizeof(dst)) == 0) {
+            sockaddr_in6 local{};
+            int len = sizeof(local);
+            if (getsockname(s, reinterpret_cast<sockaddr*>(&local), &len) == 0)
+                ok = !IN6_IS_ADDR_UNSPECIFIED(&local.sin6_addr) && !IN6_IS_ADDR_LOOPBACK(&local.sin6_addr);
+        }
+        closesocket(s);
+    }
+    WSACleanup();
+    return ok;
+}
 }  // namespace
 
 RuntimeResult buildRuntimeConfig(const Settings& s, const Profiles& p, const std::wstring& dataDir) {
@@ -67,7 +104,7 @@ RuntimeResult buildRuntimeConfig(const Settings& s, const Profiles& p, const std
     std::wstring mode = toLowerAscii(s.mode);
     if (mode != L"rule" && mode != L"global" && mode != L"direct") mode = L"rule";
     cfg["mode"] = toUtf8(mode);
-    cfg["log-level"] = toUtf8(s.log_level.empty() ? L"info" : s.log_level);
+    cfg["log-level"] = toUtf8(s.log_level.empty() ? L"warning" : s.log_level);
     cfg["external-controller"] = "127.0.0.1:" + std::to_string(s.controller_port);
     for (const char* key : {"external-controller-pipe", "external-controller-unix", "external-controller-cors",
                             "socks-port", "port", "redir-port", "tproxy-port"}) {
@@ -75,6 +112,16 @@ RuntimeResult buildRuntimeConfig(const Settings& s, const Profiles& p, const std
     }
     r.secret = randomHexSecret(16);
     cfg["secret"] = toUtf8(r.secret);
+
+    // 2.5) 性能相关键（设置页「性能」卡片可逐项开关，不改用户订阅的节点/规则）
+    //   tcp-concurrent：目标/节点域名解析出多个 IP 时并发建连，缩短首次连接等待
+    cfg["tcp-concurrent"] = s.perf_tcp_concurrent;
+    //   geodata-loader: standard：GeoIP 规则匹配更快（内存占用略增）
+    if (s.perf_geodata_standard) cfg["geodata-loader"] = "standard";
+    //   find-process-mode：规则里没有 PROCESS-* 时关闭进程查找（省掉每连接查进程的开销）
+    if (s.perf_find_process_off && !rulesNeedProcess(cfg["rules"])) cfg["find-process-mode"] = "off";
+    //   ipv6：本机没有全局 IPv6 路由时强制关闭（订阅里开了 ipv6 也不会拖慢）
+    if (s.perf_disable_ipv6 && scalarBool(cfg["ipv6"], false) && !localHasIpv6Route()) cfg["ipv6"] = false;
 
     // 3) TUN 块
     YAML::Node tun = cfg["tun"];

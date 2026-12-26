@@ -17,6 +17,6 @@ cl /nologo /O2 /MT /EHsc /utf-8 /std:c++20 /DUNICODE /D_UNICODE /W3 /I src /I sr
   src\core\mihomo_client.cpp src\core\core_process.cpp src\core\sysproxy.cpp src\core\autostart.cpp ^
   tests\C02\test_c02.cpp ^
   /Fobuild\tests\C02\ /Fdbuild\tests\C02\ ^
-  /link /SUBSYSTEM:CONSOLE /OUT:build\tests\C02\test_c02.exe winhttp.lib wininet.lib ws2_32.lib advapi32.lib
+  /link /SUBSYSTEM:CONSOLE /OUT:build\tests\C02\test_c02.exe winhttp.lib wininet.lib ws2_32.lib advapi32.lib user32.lib
 if errorlevel 1 exit /b 1
 echo built build\tests\C02\test_c02.exe

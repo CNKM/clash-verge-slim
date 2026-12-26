@@ -23,8 +23,13 @@ struct Settings {
     std::wstring system_proxy_bypass;
     int controller_port = 19097;
     std::wstring mode = L"rule";      // rule / global / direct
-    std::wstring log_level = L"info"; // mihomo log-level
+    std::wstring log_level = L"warning"; // mihomo log-level（默认 warning：info 下每条连接写一行日志）
     std::wstring language;            // 界面语言：空 = 跟随系统；"zh-CN" / "en-US"
+    // 性能优化开关（设置页「性能」卡片；默认全开）
+    bool perf_tcp_concurrent = true;    // mihomo tcp-concurrent：多 IP 并发建连
+    bool perf_geodata_standard = true;  // mihomo geodata-loader: standard（GeoIP 快速匹配）
+    bool perf_find_process_off = true;  // 无 PROCESS-* 规则时 find-process-mode: off
+    bool perf_disable_ipv6 = true;      // 本机无 IPv6 路由时强制 ipv6: false
     std::vector<FilterRule> node_filters;
 };
 

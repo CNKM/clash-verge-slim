@@ -67,6 +67,13 @@ bool SetRegDword(HKEY h, const wchar_t* name, DWORD v) {
 void NotifyWinInet() {
     InternetSetOptionW(nullptr, INTERNET_OPTION_SETTINGS_CHANGED, nullptr, 0);
     InternetSetOptionW(nullptr, INTERNET_OPTION_REFRESH, nullptr, 0);
+#ifdef INTERNET_OPTION_PROXY_SETTINGS_CHANGED
+    InternetSetOptionW(nullptr, INTERNET_OPTION_PROXY_SETTINGS_CHANGED, nullptr, 0);
+#endif
+    // 广播 Internet Settings 变更：让已打开的浏览器/程序重读系统代理，不必重启浏览器
+    DWORD_PTR res = 0;
+    SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE, 0,
+                        reinterpret_cast<LPARAM>(L"Internet Settings"), SMTO_ABORTIFHUNG, 1000, &res);
 }
 
 bool ReadAllText(const std::wstring& path, std::string* out) {

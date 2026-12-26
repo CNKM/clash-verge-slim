@@ -27,6 +27,11 @@ enum SettingsHit : int {
   kHitSysProxyRow = 21,    // 系统代理整行
   kHitTunRow = 22,         // TUN 模式整行
   kHitDedup = 23,          // 去重节点分组整行
+  kHitPerfTcp = 24,        // 性能：并发建连整行
+  kHitPerfGeo = 25,        // 性能：GeoIP 快速匹配整行
+  kHitPerfProc = 26,       // 性能：关闭进程匹配整行
+  kHitPerfIpv6 = 27,       // 性能：无 IPv6 时关闭 IPv6 整行
+  kHitPerfLog = 28,        // 性能：精简内核日志整行
   kHitModalCancel = 30,    // 确认框：取消
   kHitModalOk = 31,        // 确认框：确定
   kHitTunTip = 40,         // TUN 栈 ? 说明
@@ -154,12 +159,15 @@ class SettingsPage : public Page {
       }
       d.Text(tunSub, env.x + 20.0f, row2.y + 32.0f, cw - 220.0f, 20.0f, tunSubCol, px11, 400, 0, 2);
       hits_.push_back({ row2, kHitTunRow });
-      const RectF svcBtn{ env.x + cw - 16.0f - 40.0f - 12.0f - 84.0f, row2.y + (row2.h - 26.0f) * 0.5f, 84.0f, 26.0f };
+      const std::wstring svcInstall = i18n::T("settings.svc_install");
+      const std::wstring svcUninstall = i18n::T("settings.svc_uninstall");
+      const float svcW = std::max(FitButtonW(d, svcInstall, 600, 84.0f), FitButtonW(d, svcUninstall, 400, 84.0f));
+      const RectF svcBtn{ env.x + cw - 16.0f - 40.0f - 12.0f - svcW, row2.y + (row2.h - 26.0f) * 0.5f, svcW, 26.0f };
       if (s.service_state == 3 || s.service_state == 2) {
-        DrawButton(d, svcBtn, i18n::T("settings.svc_uninstall"), 2, hover_ == kHitSvcUninstall, false);
+        DrawButton(d, svcBtn, svcUninstall, 2, hover_ == kHitSvcUninstall, false);
         hits_.push_back({ svcBtn, kHitSvcUninstall });
       } else if (s.service_state == 1) {
-        DrawButton(d, svcBtn, i18n::T("settings.svc_install"), 0, hover_ == kHitSvcInstall, false);
+        DrawButton(d, svcBtn, svcInstall, 0, hover_ == kHitSvcInstall, false);
         hits_.push_back({ svcBtn, kHitSvcInstall });
       }
       DrawSwitch(d, env.x + cw - 16.0f - 40.0f, row2.y + (row2.h - 22.0f) * 0.5f, s.tun);
@@ -214,7 +222,8 @@ class SettingsPage : public Page {
       ry += 48.0f;
       const std::wstring bypLabel = i18n::T("settings.bypass");
       d.Text(bypLabel, env.x + 20.0f, ry, 160.0f, 36.0f, W(theme::TEXT), px13, 400, 0, 2);
-      const float bqcx = env.x + 20.0f + MeasureText(bypLabel, px13, 400) + 18.0f, bqcy = ry + 18.0f;
+      const float bqcx = std::min(env.x + 20.0f + MeasureText(bypLabel, px13, 400) + 18.0f, env.x + 180.0f - 16.0f),
+                  bqcy = ry + 18.0f;
       if (bypassTip_) d.FillCircle(bqcx, bqcy, 12.0f, AccentSoftBg());
       else if (hover_ == kHitBypassTip) d.FillCircle(bqcx, bqcy, 12.0f, WhiteHoverBg());
       d.DrawCircle(bqcx, bqcy, 11.0f, bypassTip_ ? W(theme::ACCENT) : W(theme::BORDER), 1.0f);
@@ -232,6 +241,33 @@ class SettingsPage : public Page {
       d.Text(i18n::T("settings.dedup_hint"), env.x + 180.0f, ry, cw - 300.0f, 36.0f, W(theme::DIM), px10, 400, 0, 2);
       DrawSwitch(d, env.x + cw - 16.0f - 40.0f, ry + 7.0f, st.dedup_group);
       hits_.push_back({ RectF{ env.x, ry, cw, 40.0f }, kHitDedup });
+      y += h + 12.0f;
+    }
+
+    // ---- 性能（每行：标签 + 下方小字说明 + 开关；改动即时重载运行时配置）----
+    {
+      const float h = 36.0f + 5.0f * 48.0f + 4.0f;
+      DrawCard(d, env.x, y, cw, h);
+      d.Text(i18n::T("settings.sec_perf"), env.x + 20.0f, y + 10.0f, 120.0f, 22.0f, W(theme::MUTED), px11, 600, 0, 2);
+      const char* labels[5] = { "settings.perf_tcp", "settings.perf_geo", "settings.perf_proc",
+                                "settings.perf_ipv6", "settings.perf_log" };
+      const char* hints[5] = { "settings.perf_tcp_tip", "settings.perf_geo_tip", "settings.perf_proc_tip",
+                               "settings.perf_ipv6_tip", "settings.perf_log_tip" };
+      const bool states[5] = { st.perf_tcp_concurrent, st.perf_geodata_standard, st.perf_find_process_off,
+                               st.perf_disable_ipv6, st.log_level != L"info" };
+      const int rowIds[5] = { kHitPerfTcp, kHitPerfGeo, kHitPerfProc, kHitPerfIpv6, kHitPerfLog };
+      float ry = y + 36.0f;
+      for (int i = 0; i < 5; ++i) {
+        d.Text(i18n::T(labels[i]), env.x + 20.0f, ry, 300.0f, 22.0f, W(theme::TEXT), px13, 400, 0, 2);
+        const std::wstring hint = i18n::T(hints[i]);
+        const float hintW = cw - 20.0f - 60.0f - 20.0f;
+        if (ElideRight(hint, hintW, px10, 400) != hint) tips_.push_back({ env.x + 20.0f, ry + 22.0f, hintW, 20.0f, hint });
+        d.Text(ElideRight(hint, hintW, px10, 400), env.x + 20.0f, ry + 22.0f, hintW, 20.0f, W(theme::DIM), px10, 400, 0, 2);
+        DrawSwitch(d, env.x + cw - 16.0f - 40.0f, ry, states[i]);
+        hits_.push_back({ RectF{ env.x, ry, cw, 46.0f }, rowIds[i] });
+        if (i < 4) d.DrawLine(env.x + 20.0f, ry + 46.0f, env.x + cw - 20.0f, ry + 46.0f, W(theme::BORDER), 1.0f);
+        ry += 48.0f;
+      }
       y += h + 12.0f;
     }
 
@@ -273,10 +309,11 @@ class SettingsPage : public Page {
       }
       d.DrawLine(env.x + 20.0f, ry + 42.0f, env.x + cw - 20.0f, ry + 42.0f, W(theme::BORDER), 1.0f);
       ry += 48.0f;
-      d.Text(i18n::T("settings.data_dir"), env.x + 20.0f, ry, 120.0f, 32.0f, W(theme::TEXT), px13, 400, 0, 2);
-      const float ddW = cw - 20.0f - 180.0f - 90.0f;
-      if (ElideMiddle(s.data_dir, ddW, px10, 400) != s.data_dir) tips_.push_back({ env.x + 130.0f, ry, ddW, 32.0f, s.data_dir });
-      d.Text(ElideMiddle(s.data_dir, ddW, px10, 400), env.x + 130.0f, ry, ddW, 32.0f, W(theme::MUTED), px10, 400, 0, 2);
+      d.Text(i18n::T("settings.data_dir"), env.x + 20.0f, ry, 125.0f, 32.0f, W(theme::TEXT), px13, 400, 0, 2);
+      const float ddX = env.x + 150.0f;
+      const float ddW = std::max(80.0f, (env.x + cw - 20.0f - 72.0f - 12.0f) - ddX);
+      if (ElideMiddle(s.data_dir, ddW, px10, 400) != s.data_dir) tips_.push_back({ ddX, ry, ddW, 32.0f, s.data_dir });
+      d.Text(ElideMiddle(s.data_dir, ddW, px10, 400), ddX, ry, ddW, 32.0f, W(theme::MUTED), px10, 400, 0, 2);
       const RectF openR{ env.x + cw - 20.0f - 72.0f, ry + 1.0f, 72.0f, 30.0f };
       DrawButton(d, openR, i18n::T("settings.open"), 1, hover_ == kHitOpenDataDir, false);
       hits_.push_back({ openR, kHitOpenDataDir });
@@ -368,6 +405,7 @@ class SettingsPage : public Page {
             btnId = kHitCoreCheck;
             break;
         }
+        btnW = std::max(btnW, FitButtonW(d, btn, btnKind == 0 ? 600 : 400, 0.0f));
         const RectF verBtn{ env.x + cw - 20.0f - btnW, ry + 1.0f, btnW, 28.0f };
         const float verTxW = std::max(80.0f, verBtn.x - (env.x + 130.0f) - 10.0f);
         if (ElideRight(line, verTxW, px11, 400) != line) tips_.push_back({ env.x + 130.0f, ry, verTxW, 30.0f, line });
@@ -427,6 +465,7 @@ class SettingsPage : public Page {
           default:
             break;
         }
+        btnW = std::max(btnW, FitButtonW(d, btn, btnKind == 0 ? 600 : 400, 0.0f));
         const RectF geoBtn{ env.x + cw - 20.0f - btnW, ry + 1.0f, btnW, 28.0f };
         const float geoW = std::max(80.0f, geoBtn.x - (env.x + 130.0f) - 10.0f);
         if (ElideRight(line, geoW, px11, 400) != line) tips_.push_back({ env.x + 130.0f, ry, geoW, 30.0f, line });
@@ -519,6 +558,20 @@ class SettingsPage : public Page {
     }
     if (id == kHitTunTip) { stackTip_ = true; bypassTip_ = false; return true; }
     if (id == kHitBypassTip) { bypassTip_ = true; stackTip_ = false; return true; }
+    if (id == kHitPerfTcp || id == kHitPerfGeo || id == kHitPerfProc || id == kHitPerfIpv6 || id == kHitPerfLog) {
+      if (focus_ == 1) SubmitPort();
+      else if (focus_ == 2) SubmitBypass();
+      focus_ = 0;
+      AppSnapshot s = app.Snapshot();
+      Settings ns = s.settings;
+      if (id == kHitPerfTcp) ns.perf_tcp_concurrent = !ns.perf_tcp_concurrent;
+      else if (id == kHitPerfGeo) ns.perf_geodata_standard = !ns.perf_geodata_standard;
+      else if (id == kHitPerfProc) ns.perf_find_process_off = !ns.perf_find_process_off;
+      else if (id == kHitPerfIpv6) ns.perf_disable_ipv6 = !ns.perf_disable_ipv6;
+      else ns.log_level = (ns.log_level == L"info") ? L"warning" : L"info";
+      app.ApplySettings(ns);
+      return true;
+    }
     if (id == kHitCoreCheck) { app.CheckCoreUpdate(true); return true; }
     if (id == kHitCoreDownload) { app.DownloadCoreUpdate(); return true; }
     if (id == kHitCoreInstall) { app.InstallCoreUpdate(); return true; }

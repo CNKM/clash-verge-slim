@@ -73,6 +73,7 @@ Settings loadSettings(const std::wstring& dataDir, std::wstring* err) {
     }
     Settings s = defaultSettings();
     s.node_filters.clear();  // 文件里没写就为空；写了才按文件
+    const bool legacyFile = !root["perf_tcp_concurrent"];  // 旧版设置文件（没有性能开关）
 
     getScalar(root, "mixed_port", s.mixed_port);
     getScalar(root, "allow_lan", s.allow_lan);
@@ -87,6 +88,12 @@ Settings loadSettings(const std::wstring& dataDir, std::wstring* err) {
     getScalar(root, "controller_port", s.controller_port);
     if (getScalar(root, "mode", tmp)) s.mode = toWide(tmp);
     if (getScalar(root, "log_level", tmp)) s.log_level = toWide(tmp);
+    // 旧版设置文件的 log_level: info 是旧默认值（当时没有开关）：v0.1.1 起默认 warning，旧文件一次性迁移
+    if (legacyFile && s.log_level == L"info") s.log_level = L"warning";
+    getScalar(root, "perf_tcp_concurrent", s.perf_tcp_concurrent);
+    getScalar(root, "perf_geodata_standard", s.perf_geodata_standard);
+    getScalar(root, "perf_find_process_off", s.perf_find_process_off);
+    getScalar(root, "perf_disable_ipv6", s.perf_disable_ipv6);
     if (getScalar(root, "language", tmp)) s.language = toWide(tmp);
 
     YAML::Node filters = root["node_filters"];
@@ -120,6 +127,10 @@ bool saveSettings(const std::wstring& dataDir, const Settings& s, std::wstring* 
     root["mode"] = toUtf8(s.mode);
     root["log_level"] = toUtf8(s.log_level);
     root["language"] = toUtf8(s.language);
+    root["perf_tcp_concurrent"] = s.perf_tcp_concurrent;
+    root["perf_geodata_standard"] = s.perf_geodata_standard;
+    root["perf_find_process_off"] = s.perf_find_process_off;
+    root["perf_disable_ipv6"] = s.perf_disable_ipv6;
     YAML::Node filters(YAML::NodeType::Sequence);
     for (const auto& r : s.node_filters) {
         YAML::Node item(YAML::NodeType::Map);

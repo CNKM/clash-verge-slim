@@ -39,6 +39,10 @@ void DrawButton(Draw& d, const RectF& r, const std::wstring& label, int kind, bo
   }
 }
 
+float FitButtonW(Draw& d, const std::wstring& label, int weight, float minW) {
+  return std::max(minW, MeasureText(label, d.Px(12), weight) + 24.0f);
+}
+
 void DrawSwitch(Draw& d, float x, float y, bool on) {
   const float w = 40.0f, h = 22.0f;
   d.FillRound(x, y, w, h, 11.0f, on ? W(theme::ACCENT) : Rgb(0x2A3344));
@@ -164,8 +168,10 @@ void DrawModal(Draw& d, const PageDrawEnv& env, const std::wstring& title, const
   d.StrokeRound(mx, my, mw, mh, 12.0f, Rgb(0x2E3A4F), 1.0f);
   d.Text(title, mx + 20.0f, my + 16.0f, mw - 40.0f, 24.0f, W(theme::TEXT), d.Px(14), 600, 0, 2);
   d.TextWrapped(body, mx + 20.0f, my + 48.0f, mw - 40.0f, 64.0f, W(theme::MUTED), d.Px(12));
-  const RectF okR{ mx + mw - 20.0f - 84.0f, my + mh - 20.0f - 34.0f, 84.0f, 34.0f };
-  const RectF cancelR{ okR.x - 8.0f - 72.0f, okR.y, 72.0f, 34.0f };
+  const float okW = FitButtonW(d, okLabel, danger ? 400 : 600, 84.0f);
+  const float cancelW = FitButtonW(d, cancelLabel, 400, 72.0f);
+  const RectF okR{ mx + mw - 20.0f - okW, my + mh - 20.0f - 34.0f, okW, 34.0f };
+  const RectF cancelR{ okR.x - 8.0f - cancelW, okR.y, cancelW, 34.0f };
   DrawButton(d, cancelR, cancelLabel, 1, false, false);
   DrawButton(d, okR, okLabel, danger ? 2 : 0, false, false);
   hits.push_back({ cancelR, cancelId });

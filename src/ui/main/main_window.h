@@ -57,8 +57,6 @@ class MainWindow {
   void OnClose();
   void OnDestroy();
   void SaveGeometry();
-  void ToggleMax();
-  void ApplyMaximized(bool on);
   bool SaveScreenPng(const wchar_t* path, int* outW, int* outH, int* outNonBg);
   void Log(const wchar_t* fmt, ...);
 
@@ -71,7 +69,6 @@ class MainWindow {
   bool hostReady_ = false;
   bool selftest_ = false;
   bool uitest_ = false;
-  bool maximized_ = false;
   bool closing_ = false;
   bool quitting_ = false;
   bool trayAdded_ = false;
@@ -81,7 +78,6 @@ class MainWindow {
   int selftestTicks_ = 0;
   int uitestStep_ = 0;
   platform::SingleInstance single_;
-  RECT normalRect_{};
   float uiScale_ = theme::UI_SCALE;
   float fontScale_ = 1.0f;
   int frames_ = 0;
@@ -98,7 +94,7 @@ class MainWindow {
   FILE* logFile_ = nullptr;
   float w_ = 0.0f, h_ = 0.0f;
   float tbH_ = theme::TITLEBAR_H;
-  RectF btnMin_, btnMax_, btnClose_;
+  RectF btnMin_, btnClose_;
   RectF sidebar_;
   RectF nav_[3];
   RectF appBadge_;          // 侧栏版本徽章（有新版本 / 已是最新）

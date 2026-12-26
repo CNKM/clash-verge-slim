@@ -30,6 +30,8 @@ inline WinColor WhiteHoverBg() { return Rgb(0xFFFFFF, 0.06f); }
 void DrawCard(Draw& d, float x, float y, float w, float h, bool active = false);
 void DrawButton(Draw& d, const RectF& r, const std::wstring& label, int kind, bool hover, bool disabled);
 // kind: 0 primary, 1 secondary, 2 danger, 3 ghost
+// 按按钮文案实测宽度（DrawButton 的字号 d.Px(12) + 左右各 12 内边距），不小于 minW；英文等长文案不再溢出按钮
+float FitButtonW(Draw& d, const std::wstring& label, int weight, float minW);
 void DrawSwitch(Draw& d, float x, float y, bool on);
 void DrawSegmented(Draw& d, const RectF& r, const std::vector<std::wstring>& items, int sel, bool enabled);
 void DrawInputBox(Draw& d, const RectF& r, const std::wstring& text, const std::wstring& placeholder, bool focused);

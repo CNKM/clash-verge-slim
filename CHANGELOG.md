@@ -1,8 +1,16 @@
 # 更新记录
 
-## 未发布（开发中）
+## v0.1.1 — 2026-12-26
 
+- **速度优化（设置页新增「性能」卡片）**：
+  - 运行时配置（`runtime_config.cpp`）新增性能键、按设置开关逐项生效：`tcp-concurrent`（解析出多个 IP 时并发建连）、`geodata-loader: standard`（GeoIP 匹配更快，内存略增）、规则里没有 `PROCESS-*` 时 `find-process-mode: off`（省掉每连接查进程）、本机没有全局 IPv6 路由时强制 `ipv6: false`；`log-level` 默认 `warning`（不再每条连接写一行日志）。
+  - 设置页新增「性能」卡片 5 行开关（并发建连 / GeoIP 快速匹配 / 关闭进程匹配 / 无 IPv6 时关闭 IPv6 / 精简内核日志），每行标签下方一行小字说明；开关写入 `settings.yaml`（`perf_tcp_concurrent` / `perf_geodata_standard` / `perf_find_process_off` / `perf_disable_ipv6`，默认全开），改动触发运行时配置重载；旧设置文件的 `log_level: info` 一次性迁移为 `warning`；i18n 中英各 261 → 272 条。
+- **浏览器不用重启即走新代理**：`sysproxy.cpp` 写完注册表后刷新 WinINet 并 `SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE, 0, L"Internet Settings", SMTO_ABORTIFHUNG, 1000)`（已开着的 Edge / Chrome 立刻生效）；切节点 / 切模式后调用 `DELETE /connections` 断开已有连接（`app_controller.cpp` `SelectProxyInternal` / `SetModeInternal`），旧 keep-alive 连接不再黏在旧节点上。
+- **优化实测（mihomo 直连对比，61 个请求）**：`log-level: warning` 日志 4 行 / 400 B vs `info` 69 行 / 8,489 B；30×1MB 平均 0.022s vs 0.021s、30 次小请求 0.83s vs 0.82s（无退化）；沙箱核验 `runtime.yaml` 含 `tcp-concurrent: true` / `geodata-loader: standard` / `find-process-mode: off` / `log-level: warning`，设置页开关切换即时写入并重载运行时配置；切节点后活动连接被断开（curl 退出）。测试脚本补链 `ws2_32.lib`（C01）与 `user32.lib`（C02）。
+- **启动自动测速默认分组**：核心就绪后首次拿到分组时（`RefreshProxiesInternal`），若分组非空且本次核心就绪尚未自动测过，自动对默认分组（`proxies_.groups[0]`，开启去重分组时即「去重节点」）调用 `TestGroupDelayInternal`（8 线程并行、逐节点回写延迟、列表按延迟升序实时重排，测完照常弹「测速完成」提示），启动后打开代理页即可直接选延迟最低的节点；每次核心就绪只自动测一次（`auto_group_tested_`，核心停止 / 丢失时重置）。
+- **标题栏去掉最大化按钮（彻底禁用最大化）**：`main_window.cpp/.h` 删 `btnMax_` 的布局 / 绘制 / 悬停 / 点击命中与 `kHotMax`，`kTitleBtnArea` 46×3 → 46×2（标题栏可拖区域相应变宽）；删 `ToggleMax` / `ApplyMaximized` 与 `maximized_` / `normalRect_`，`WM_NCLBUTTONDBLCLK` 不再最大化，`WM_SYSCOMMAND` 拦截 `SC_MAXIMIZE`，启动忽略 `ui.ini` 上次的 `maximized`（`SaveGeometry` 恒写 `maximized=0`）；窗口仍可拖四边缩放。沙箱核验：双击标题栏与 `SC_MAXIMIZE` 后窗口矩形不变（1690×1126），截图确认标题栏只剩 最小化 + 关闭。
 - **关于区精简**：设置页「关于」去掉「基于 clash-verge-rev 的非官方衍生」字样与「引用资源」整块（4 条资源 / 5 个链接），只保留 版本 + GPL-3.0-only、作者 `PeerLessSoul`、源码链接；删除 `settings.about_refs`、`settings.about_ref_verge`、`settings.about_ref_mihomo`、`settings.about_ref_geo`、`settings.about_ref_libs` 5 个 key（中英各 266 → 261），`DrawAboutBlock` 去掉引用资源绘制与 `kAboutRefs` / `AboutRef`；README 关于节同步精简（删引用资源明细表），重截中英关于区截图，重新生成 docx。
+- **英文界面压字修复**：按钮宽度改为按文字实测自适应（新增 `FitButtonW`，`pages_common`），修复英文下「Install service」溢出蓝色按钮并压到开关、「Check for updates」溢出按钮被滚动条遮挡、订阅页「Import from file」被「Import from URL」压住、订阅卡按钮与弹窗按钮越界；英文 `settings.bypass` 由「System proxy bypass」改为「Proxy bypass」并夹紧 `?` 圆钮位置（不压输入框）；「数据目录」行标签与路径留出间距（路径起点 130 → 150）；重拍中英 10 张截图。
 - **README 双语重写**：`README.md` 改为开篇「为什么做这个」的新结构（立场：现有客户端太庞大、启动慢、响应慢、功能堆在一处；只要代理、要快；激进幽默行文），新增英文镜像 `README.en.md`（顶部 `简体中文 | English` 互链，英文版用 `docs/screenshots/en` 截图）；按 home README 第九节去掉写死的版本号（产物名改 `clash-verge-slim-v<version>-win64.zip`，关于区示例用 `<version>`）；`check_readme_links.py` 扩为同时校验两份 README 的相对链接 / 图片与章节层级对应；新增「只做 Windows，别问跨平台」小节（Windows 10/11 x64 原生，一个平台一个原生实现，要 Linux 就另写原生 Linux 版），对照表与已知限制同步补行；非官方衍生声明与作者 / 仓库 / 发布页从开头移到「许可」节（开头直接进入「为什么做这个」）。
 
 ## 2026-12-26 上午（续）· 关于区多行 + 超链接 + 代码整理
