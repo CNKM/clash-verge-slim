@@ -105,8 +105,15 @@ class SettingsPage : public Page {
     const AppSnapshot s = AppController::Instance().Snapshot();
     const Settings& st = s.settings;
     const float cw = env.w;
-    if (focus_ != 1) portText_ = std::to_wstring(st.mixed_port);
-    if (focus_ != 2) bypassText_ = st.system_proxy_bypass;
+    if (focus_ != 1) {
+      portText_ = std::to_wstring(st.mixed_port);
+      portEd_.Reset(static_cast<int>(portText_.size()));
+    }
+    if (focus_ != 2) {
+      bypassText_ = st.system_proxy_bypass;
+      bypEd_.Reset(static_cast<int>(bypassText_.size()));
+    }
+    inPx_ = d.Px(12);
 
     d.Text(i18n::T("settings.title"), env.x, env.y, 120.0f, 30.0f, W(theme::TEXT), d.Px(20), 600, 0, 2);
     const float top = env.y + 38.0f;
@@ -184,7 +191,8 @@ class SettingsPage : public Page {
       float ry = y + 36.0f;
       d.Text(i18n::T("settings.mixed_port"), env.x + 20.0f, ry, 160.0f, 36.0f, W(theme::TEXT), px13, 400, 0, 2);
       const RectF portR{ env.x + 180.0f, ry + 2.0f, 110.0f, 32.0f };
-      DrawInputBox(d, portR, portText_, L"7897", focus_ == 1);
+      portR_ = portR;
+      DrawInputBox(d, portR, portText_, L"7897", focus_ == 1, &portEd_);
       hits_.push_back({ portR, kHitPortInput });
       d.Text(errText_.empty() ? L"1–65535" : errText_, portR.right() + 10.0f, ry, 200.0f, 36.0f,
              errText_.empty() ? W(theme::DIM) : W(theme::RED), px10, 400, 0, 2);
@@ -231,7 +239,9 @@ class SettingsPage : public Page {
       hits_.push_back({ RectF{ bqcx - 13.0f, bqcy - 13.0f, 26.0f, 26.0f }, kHitBypassTip });
       bypassTipY_ = ry + 44.0f;
       const RectF bypR{ env.x + 180.0f, ry + 2.0f, cw - 180.0f - 20.0f, 32.0f };
-      DrawInputBox(d, bypR, bypassText_, L"<local>;localhost;127.*;10.*;172.16.*;192.168.*;169.254.*", focus_ == 2);
+      bypR_ = bypR;
+      DrawInputBox(d, bypR, bypassText_, L"<local>;localhost;127.*;10.*;172.16.*;192.168.*;169.254.*", focus_ == 2,
+                   &bypEd_);
       hits_.push_back({ bypR, kHitBypassInput });
       d.DrawLine(env.x + 20.0f, ry + 42.0f, env.x + cw - 20.0f, ry + 42.0f, W(theme::BORDER), 1.0f);
 
@@ -589,8 +599,18 @@ class SettingsPage : public Page {
       focus_ = 0;
       return false;
     }
-    if (id == kHitPortInput) { focus_ = 1; return true; }
-    if (id == kHitBypassInput) { focus_ = 2; return true; }
+    if (id == kHitPortInput) {
+      focus_ = 1;
+      portEd_.Reset(InputIndexAt(portText_, portR_, x, inPx_));
+      portEd_.drag = true;
+      return true;
+    }
+    if (id == kHitBypassInput) {
+      focus_ = 2;
+      bypEd_.Reset(InputIndexAt(bypassText_, bypR_, x, inPx_));
+      bypEd_.drag = true;
+      return true;
+    }
     if (id == kHitAllowLan || id == kHitAutoLaunch || id == kHitSilentStart || id == kHitDedup) {
       if (focus_ == 1) SubmitPort();
       else if (focus_ == 2) SubmitBypass();
@@ -643,6 +663,14 @@ class SettingsPage : public Page {
   }
 
   bool OnMouseMove(float x, float y) override {
+    if (focus_ == 1 && portEd_.drag) {
+      portEd_.caret = InputIndexAt(portText_, portR_, x, inPx_);
+      return true;
+    }
+    if (focus_ == 2 && bypEd_.drag) {
+      bypEd_.caret = InputIndexAt(bypassText_, bypR_, x, inPx_);
+      return true;
+    }
     if (sbDrag_) {
       const float before = scroll_;
       scroll_ = std::clamp(sb_.ScrollForY(y, sbGrab_), 0.0f, sb_.maxScroll);
@@ -654,6 +682,11 @@ class SettingsPage : public Page {
   }
 
   bool OnMouseUp(float /*x*/, float /*y*/) override {
+    if (portEd_.drag || bypEd_.drag) {
+      portEd_.drag = false;
+      bypEd_.drag = false;
+      return true;
+    }
     if (sbDrag_) { sbDrag_ = false; return true; }
     return false;
   }
@@ -667,15 +700,20 @@ class SettingsPage : public Page {
 
   bool HandAt(float x, float y) const override { return HitAt(x, y) != 0; }
 
+  bool OnPaste(const std::wstring& text) override {
+    if (focus_ == 0) return false;
+    std::wstring& buf = (focus_ == 1) ? portText_ : bypassText_;
+    InputEdit& ed = (focus_ == 1) ? portEd_ : bypEd_;
+    return InputEditPaste(ed, buf, text, nullptr, focus_ == 1 ? 5 : 0);
+  }
+
   bool OnKey(unsigned vk, wchar_t ch) override {
     if (focus_ == 0) return false;
     std::wstring& buf = (focus_ == 1) ? portText_ : bypassText_;
-    if (vk == VK_BACK) {
-      if (!buf.empty()) buf.pop_back();
-      return true;
-    }
+    InputEdit& ed = (focus_ == 1) ? portEd_ : bypEd_;
     if (vk == VK_ESCAPE) {
       focus_ = 0;
+      ed.drag = false;
       errText_.clear();
       return true;
     }
@@ -684,12 +722,7 @@ class SettingsPage : public Page {
       else SubmitBypass();
       return true;
     }
-    if (ch >= 32 && ch != 127) {
-      if (focus_ == 1 && buf.size() >= 5) return true;
-      buf.push_back(ch);
-      return true;
-    }
-    return false;
+    return InputEditKey(ed, buf, vk, ch, inPx_, nullptr, focus_ == 1 ? 5 : 0);
   }
 
  private:
@@ -735,6 +768,9 @@ int hover_ = 0;
   float bypassTipY_ = 0.0f;
   std::wstring portText_;
   std::wstring bypassText_;
+  InputEdit portEd_, bypEd_;   // 端口 / 绕过输入框的光标与选区
+  RectF portR_{}, bypR_{};     // 输入框矩形（点击定位光标用）
+  int inPx_ = 12;              // 输入框字号（与 DrawInputBox 的 d.Px(12) 一致）
   std::wstring errText_;
   float scroll_ = 0.0f, maxScroll_ = 0.0f;
   ScrollBarGeom sb_;

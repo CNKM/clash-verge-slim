@@ -29,6 +29,7 @@ class ProfilesPage : public Page {
     cvs::ui::Draw d(ds, DeviceFromSession(ds), env.fontScale, env.w, env.h);
     const AppSnapshot s = AppController::Instance().Snapshot();
     const float cw = env.w;
+    inPx_ = d.Px(12);
 
     d.Text(i18n::T("profiles.title"), env.x, env.y, 120.0f, 30.0f, W(theme::TEXT), d.Px(20), 600, 0, 2);
     const std::wstring fromUrl = i18n::T("profiles.from_url");
@@ -55,7 +56,8 @@ class ProfilesPage : public Page {
       DrawCard(d, env.x, y, cw, h, true);
       d.Text(i18n::T("profiles.url_label"), env.x + 16.0f, y + 10.0f, 120.0f, 18.0f, W(theme::MUTED), d.Px(11), 400, 0, 2);
       const RectF ir{ env.x + 16.0f, y + 30.0f, cw - 32.0f, 34.0f };
-      DrawInputBox(d, ir, urlText_, L"https://example.com/subscribe", urlFocus_);
+      urlR_ = ir;
+      DrawInputBox(d, ir, urlText_, L"https://example.com/subscribe", urlFocus_, &urlEd_);
       hits_.push_back({ ir, 12 });
       d.Text(i18n::T("profiles.url_hint"), env.x + 16.0f, y + 68.0f, cw - 200.0f, 18.0f,
              W(theme::DIM), d.Px(10), 400, 0, 2);
@@ -185,7 +187,7 @@ class ProfilesPage : public Page {
     const int id = HitAt(x, y);
     AppController& app = AppController::Instance();
     if (!editUid_.empty()) {
-      EditorClick(id);
+      EditorClick(id, x, y);
       return true;  // 模态期间吞掉其它点击
     }
     if (!confirmUid_.empty()) {
@@ -206,10 +208,16 @@ class ProfilesPage : public Page {
     if (id == 10) {
       urlCardOpen_ = !urlCardOpen_;
       urlFocus_ = urlCardOpen_;
+      urlEd_.Reset(static_cast<int>(urlText_.size()));
       return true;
     }
     if (id == 11) { PickFile(); return true; }
-    if (id == 12) { urlFocus_ = true; return true; }
+    if (id == 12) {
+      urlFocus_ = true;
+      urlEd_.Reset(InputIndexAt(urlText_, urlR_, x, inPx_));
+      urlEd_.drag = true;
+      return true;
+    }
     if (id == 13) { urlCardOpen_ = false; urlFocus_ = false; return true; }
     if (id == 14) { SubmitUrl(); return true; }
     const AppSnapshot s = app.Snapshot();
@@ -231,6 +239,16 @@ class ProfilesPage : public Page {
   }
 
   bool OnMouseMove(float x, float y) override {
+    if (editEd_.drag && editField_ >= 1 && editField_ <= 3) {
+      const std::wstring& buf = (editField_ == 1) ? editName_ : (editField_ == 2 ? editUrl_ : editInterval_);
+      const RectF& rr = (editField_ == 1) ? editNameR_ : (editField_ == 2 ? editUrlR_ : editIntR_);
+      editEd_.caret = InputIndexAt(buf, rr, x, inPx_);
+      return true;
+    }
+    if (urlEd_.drag && urlFocus_) {
+      urlEd_.caret = InputIndexAt(urlText_, urlR_, x, inPx_);
+      return true;
+    }
     if (sbDrag_) {
       const float before = scroll_;
       scroll_ = std::clamp(sb_.ScrollForY(y, sbGrab_), 0.0f, sb_.maxScroll);
@@ -242,6 +260,11 @@ class ProfilesPage : public Page {
   }
 
   bool OnMouseUp(float /*x*/, float /*y*/) override {
+    if (editEd_.drag || urlEd_.drag) {
+      editEd_.drag = false;
+      urlEd_.drag = false;
+      return true;
+    }
     if (sbDrag_) { sbDrag_ = false; return true; }
     return false;
   }
@@ -257,26 +280,13 @@ class ProfilesPage : public Page {
   bool OnPaste(const std::wstring& text) override {
     if (editUid_.empty()) {
       if (!urlFocus_) return false;
-      for (wchar_t c : text) {
-        if (c >= 32 && c != 127) urlText_.push_back(c);
-      }
-      return true;
+      return InputEditPaste(urlEd_, urlText_, text, nullptr, 0);
     }
-    std::wstring clean;
-    for (wchar_t c : text) {
-      if (c == L'\r' || c == L'\n' || c == L'\t') { clean.push_back(L' '); continue; }
-      if (c >= 32 && c != 127) clean.push_back(c);
+    std::wstring* buf = (editField_ == 1) ? &editName_ : (editField_ == 2 ? &editUrl_ : &editInterval_);
+    if (editField_ == 3) {
+      return InputEditPaste(editEd_, *buf, text, [](wchar_t c) { return c >= L'0' && c <= L'9'; }, 5);
     }
-    if (editField_ == 1) {
-      editName_ += clean;
-    } else if (editField_ == 2) {
-      editUrl_ += clean;
-    } else if (editField_ == 3) {
-      for (wchar_t c : clean) {
-        if (c >= L'0' && c <= L'9' && editInterval_.size() < 5) editInterval_.push_back(c);
-      }
-    }
-    return true;
+    return InputEditPaste(editEd_, *buf, text, nullptr, 0);
   }
 
   bool OnKey(unsigned vk, wchar_t ch) override {
@@ -285,14 +295,9 @@ class ProfilesPage : public Page {
       return EditorKey(vk, ch);
     }
     if (!urlFocus_) return false;
-    if (vk == VK_BACK) {
-      if (!urlText_.empty()) urlText_.pop_back();
-      return true;
-    }
     if (vk == VK_ESCAPE) { urlFocus_ = false; urlCardOpen_ = false; return true; }
     if (vk == VK_RETURN) { SubmitUrl(); return true; }
-    if (ch >= 32 && ch != 127) { urlText_.push_back(ch); return true; }
-    return false;
+    return InputEditKey(urlEd_, urlText_, vk, ch, inPx_, nullptr, 0);
   }
 
  private:
@@ -309,6 +314,7 @@ class ProfilesPage : public Page {
     }
     editInterval_ = std::to_wstring(minutes);
     editField_ = 1;
+    editEd_.Reset(static_cast<int>(editName_.size()));
     editErr_.clear();
     confirmUid_.clear();
   }
@@ -351,36 +357,47 @@ class ProfilesPage : public Page {
     return u;
   }
 
-  void EditorClick(int id) {
-    if (id == 50) { editField_ = 1; return; }
-    if (id == 51) { editField_ = 2; return; }
-    if (id == 52) { editField_ = 3; return; }
+  void EditorClick(int id, float x, float y) {
+    (void)y;
+    if (id == 50) {
+      editField_ = 1;
+      editEd_.Reset(InputIndexAt(editName_, editNameR_, x, inPx_));
+      editEd_.drag = true;
+      return;
+    }
+    if (id == 51) {
+      editField_ = 2;
+      editEd_.Reset(InputIndexAt(editUrl_, editUrlR_, x, inPx_));
+      editEd_.drag = true;
+      return;
+    }
+    if (id == 52) {
+      editField_ = 3;
+      editEd_.Reset(InputIndexAt(editInterval_, editIntR_, x, inPx_));
+      editEd_.drag = true;
+      return;
+    }
     if (id == 53) { SaveEditor(); return; }
     if (id == 54) { CloseEditor(); return; }
   }
 
   bool EditorKey(unsigned vk, wchar_t ch) {
     std::wstring* buf = (editField_ == 1) ? &editName_ : (editField_ == 2 ? &editUrl_ : &editInterval_);
-    if (vk == VK_BACK) {
-      if (!buf->empty()) buf->pop_back();
-      return true;
-    }
     if (vk == VK_RETURN) { SaveEditor(); return true; }
     if (vk == VK_TAB) {
       if (editField_ == 1) editField_ = editRemote_ ? 2 : 3;
       else if (editField_ == 2) editField_ = 3;
       else editField_ = 1;
+      const std::wstring& nbuf = (editField_ == 1) ? editName_ : (editField_ == 2 ? editUrl_ : editInterval_);
+      editEd_.Reset(static_cast<int>(nbuf.size()));
       return true;
     }
-    if (ch >= 32 && ch != 127) {
-      if (editField_ == 3) {
-        if (ch < L'0' || ch > L'9') return true;
-        if (buf->size() >= 5) return true;
-      }
-      buf->push_back(ch);
+    if (editField_ == 3) {
+      InputEditKey(editEd_, *buf, vk, ch, inPx_, [](wchar_t c) { return c >= L'0' && c <= L'9'; }, 5);
       return true;
     }
-    return true;
+    InputEditKey(editEd_, *buf, vk, ch, inPx_, nullptr, 0);
+    return true;  // 模态期间吞掉其它按键
   }
 
   void DrawEditor(cvs::ui::Draw& d, const PageDrawEnv& env) {
@@ -400,14 +417,16 @@ class ProfilesPage : public Page {
     // 名称
     d.Text(i18n::T("profiles.name_label"), mx + 18.0f, y, 60.0f, 30.0f, W(theme::MUTED), px11, 400, 0, 2);
     const RectF nameR{ mx + 78.0f, y + 1.0f, mw - 78.0f - 18.0f, 28.0f };
-    DrawInputBox(d, nameR, editName_, i18n::T("profiles.name_placeholder"), editField_ == 1);
+    editNameR_ = nameR;
+    DrawInputBox(d, nameR, editName_, i18n::T("profiles.name_placeholder"), editField_ == 1, &editEd_);
     hits_.push_back({ nameR, 50 });
     y += 36.0f;
     // URL（仅远程订阅可编辑）
     d.Text(L"URL", mx + 18.0f, y, 60.0f, 30.0f, W(theme::MUTED), px11, 400, 0, 2);
     const RectF urlR{ mx + 78.0f, y + 1.0f, mw - 78.0f - 18.0f, 28.0f };
     if (editRemote_) {
-      DrawInputBox(d, urlR, editUrl_, L"https://example.com/subscribe", editField_ == 2);
+      editUrlR_ = urlR;
+      DrawInputBox(d, urlR, editUrl_, L"https://example.com/subscribe", editField_ == 2, &editEd_);
       hits_.push_back({ urlR, 51 });
     } else {
       DrawInputBox(d, urlR, i18n::T("profiles.no_url_local"), L"", false);
@@ -418,7 +437,8 @@ class ProfilesPage : public Page {
     const float intW = 72.0f;
     const RectF intR{ mx + 78.0f, y + 1.0f, intW, 28.0f };
     if (editRemote_) {
-      DrawInputBox(d, intR, editInterval_, L"1440", editField_ == 3);
+      editIntR_ = intR;
+      DrawInputBox(d, intR, editInterval_, L"1440", editField_ == 3, &editEd_);
       hits_.push_back({ intR, 52 });
       d.Text(i18n::T("profiles.auto_update_hint"), intR.right() + 10.0f, y,
              mw - 78.0f - 18.0f - intW - 10.0f, 30.0f, W(theme::DIM), px11, 400, 0, 2);
@@ -494,6 +514,10 @@ class ProfilesPage : public Page {
   std::wstring editUid_, editName_, editUrl_, editInterval_, editErr_;
   bool editRemote_ = false;
   int editField_ = 0;  // 0 无 / 1 名称 / 2 URL / 3 自动更新间隔（分钟）
+  // 输入框光标/选区（URL 卡片与编辑框共用一套，编辑框三格按当前 editField_ 复用）
+  InputEdit urlEd_, editEd_;
+  RectF urlR_{}, editNameR_{}, editUrlR_{}, editIntR_{};
+  int inPx_ = 12;  // 输入框字号（与 DrawInputBox 的 d.Px(12) 一致）
 };
 
 }  // namespace

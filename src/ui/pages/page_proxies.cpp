@@ -35,6 +35,7 @@ class ProxiesPage : public Page {
     cvs::ui::Draw d(ds, DeviceFromSession(ds), env.fontScale, env.w, env.h);
     const AppSnapshot s = AppController::Instance().Snapshot();
     const float cw = env.w;
+    inPx_ = d.Px(12);
     // 导入/切换订阅后：分组芯片回到第一个分组
     if (s.current_profile_uid != seenProfile_) {
       seenProfile_ = s.current_profile_uid;
@@ -48,7 +49,8 @@ class ProxiesPage : public Page {
     // 右上：搜索框 + 测速当前组
     const RectF btnTest{ env.x + cw - 96.0f, env.y + 2.0f, 96.0f, 30.0f };
     const RectF searchR{ btnTest.x - 8.0f - 200.0f, env.y + 2.0f, 200.0f, 30.0f };
-    DrawInputBox(d, searchR, search_, i18n::T("proxies.search_placeholder"), searchFocus_);
+    searchR_ = searchR;
+    DrawInputBox(d, searchR, search_, i18n::T("proxies.search_placeholder"), searchFocus_, &searchEd_);
     hits_.push_back({ searchR, 11 });
     const bool groupTesting = !s.testing_group.empty();
     DrawButton(d, btnTest, groupTesting ? i18n::T("proxies.testing") : i18n::T("proxies.test_group"), 1, hover_ == 12,
@@ -259,7 +261,12 @@ class ProxiesPage : public Page {
     const int id = HitAt(x, y);
     AppController& app = AppController::Instance();
     const AppSnapshot s = app.Snapshot();
-    if (id == 11) { searchFocus_ = true; return true; }
+    if (id == 11) {
+      searchFocus_ = true;
+      searchEd_.Reset(InputIndexAt(search_, searchR_, x, inPx_));
+      searchEd_.drag = true;
+      return true;
+    }
     if (id == 12) {
       searchFocus_ = false;
       if (s.core_state == CoreState::Running && s.testing_group.empty()) {
@@ -306,6 +313,10 @@ class ProxiesPage : public Page {
   }
 
   bool OnMouseMove(float x, float y) override {
+    if (searchFocus_ && searchEd_.drag) {
+      searchEd_.caret = InputIndexAt(search_, searchR_, x, inPx_);
+      return true;
+    }
     if (sbDrag_) {
       const float before = listScroll_;
       listScroll_ = std::clamp(sb_.ScrollForY(y, sbGrab_), 0.0f, sb_.maxScroll);
@@ -317,6 +328,7 @@ class ProxiesPage : public Page {
   }
 
   bool OnMouseUp(float /*x*/, float /*y*/) override {
+    if (searchEd_.drag) { searchEd_.drag = false; return true; }
     if (sbDrag_) { sbDrag_ = false; return true; }
     return false;
   }
@@ -335,20 +347,21 @@ class ProxiesPage : public Page {
     return listScroll_ != before;
   }
 
+  bool OnPaste(const std::wstring& text) override {
+    if (!searchFocus_) return false;
+    return InputEditPaste(searchEd_, search_, text, nullptr, 0);
+  }
+
   bool OnKey(unsigned vk, wchar_t ch) override {
     if (!searchFocus_) return false;
-    if (vk == VK_BACK) {
-      if (!search_.empty()) search_.pop_back();
-      return true;
-    }
     if (vk == VK_ESCAPE) {
       search_.clear();
+      searchEd_.Reset(0);
       searchFocus_ = false;
       return true;
     }
     if (vk == VK_RETURN) { searchFocus_ = false; return true; }
-    if (ch >= 32 && ch != 127) { search_.push_back(ch); return true; }
-    return false;
+    return InputEditKey(searchEd_, search_, vk, ch, inPx_, nullptr, 0);
   }
 
  private:
@@ -372,6 +385,9 @@ class ProxiesPage : public Page {
   std::wstring seenProfile_;
   std::wstring search_;
   bool searchFocus_ = false;
+  InputEdit searchEd_;  // 搜索框光标与选区
+  RectF searchR_{};
+  int inPx_ = 12;       // 输入框字号（与 DrawInputBox 的 d.Px(12) 一致）
   int chipFirst_ = 0;
   float listScroll_ = 0.0f;
   ScrollBarGeom sb_;

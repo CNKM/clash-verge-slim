@@ -50,7 +50,7 @@ struct GroupView {
   std::vector<NodeView> nodes;
 };
 
-  inline constexpr wchar_t kAppVersion[] = L"0.1.2";
+  inline constexpr wchar_t kAppVersion[] = L"0.1.3";
 
 struct AppSnapshot {
   CoreState core_state = CoreState::Stopped;
@@ -137,6 +137,7 @@ class AppController {
  private:
   AppController() = default;
   void Post(std::function<void()> fn);
+  void PostUrgent(std::function<void()> fn);  // 插到队首：用户开关（TUN / 系统代理）不被排队任务拖延
   void WorkerLoop();
   void Tick();
 

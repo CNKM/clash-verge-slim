@@ -56,6 +56,14 @@ void AppController::Post(std::function<void()> fn) {
   q_cv_.notify_one();
 }
 
+void AppController::PostUrgent(std::function<void()> fn) {
+  {
+    std::lock_guard<std::mutex> lk(q_mu_);
+    tasks_.push_front(std::move(fn));
+  }
+  q_cv_.notify_one();
+}
+
 void AppController::Start(const std::wstring& data_dir, const std::wstring& exe_dir, bool headless) {
   if (started_) return;
   data_dir_ = data_dir;
@@ -1105,8 +1113,8 @@ void AppController::SelectProxy(const std::wstring& group, const std::wstring& n
 void AppController::RefreshProxies() { Post([this] { RefreshProxiesInternal(); }); }
 void AppController::TestDelay(const std::wstring& name) { Post([this, name] { TestDelayInternal(name); }); }
 void AppController::TestGroupDelay(const std::wstring& group) { Post([this, group] { TestGroupDelayInternal(group); }); }
-void AppController::SetSystemProxy(bool on) { Post([this, on] { SetSystemProxyInternal(on); }); }
-void AppController::SetTun(bool on) { Post([this, on] { SetTunInternal(on); }); }
+void AppController::SetSystemProxy(bool on) { PostUrgent([this, on] { SetSystemProxyInternal(on); }); }
+void AppController::SetTun(bool on) { PostUrgent([this, on] { SetTunInternal(on); }); }
 void AppController::ApplySettings(const Settings& s) { Post([this, s] { ApplySettingsInternal(s); }); }
 void AppController::ImportProfileUrl(const std::wstring& url) { Post([this, url] { ImportProfileUrlInternal(url); }); }
 void AppController::ImportProfileFile(const std::wstring& path) {

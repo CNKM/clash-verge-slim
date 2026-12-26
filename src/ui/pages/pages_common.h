@@ -34,7 +34,30 @@ void DrawButton(Draw& d, const RectF& r, const std::wstring& label, int kind, bo
 float FitButtonW(Draw& d, const std::wstring& label, int weight, float minW);
 void DrawSwitch(Draw& d, float x, float y, bool on);
 void DrawSegmented(Draw& d, const RectF& r, const std::vector<std::wstring>& items, int sel, bool enabled);
-void DrawInputBox(Draw& d, const RectF& r, const std::wstring& text, const std::wstring& placeholder, bool focused);
+// 单行输入框编辑模型：光标 / 选区（鼠标点击定位、拖拉选择、键盘编辑）
+struct InputEdit {
+  int caret = 0;      // 光标位置（0..文本长度）
+  int anchor = 0;     // 选区锚点；与 caret 相等表示没有选区
+  bool drag = false;  // 鼠标左键按住拖拉中
+  bool HasSel() const { return caret != anchor; }
+  int Lo() const { return caret < anchor ? caret : anchor; }
+  int Hi() const { return caret < anchor ? anchor : caret; }
+  void Reset(int pos) { caret = anchor = pos; drag = false; }
+  void Clamp(size_t len);
+};
+void DrawInputBox(Draw& d, const RectF& r, const std::wstring& text, const std::wstring& placeholder, bool focused,
+                  const InputEdit* ed = nullptr);
+// 屏幕 x → 光标字符索引（按实际字宽取最近的字符边界）
+int InputIndexAt(const std::wstring& text, const RectF& r, float x, int px, int weight = 400);
+// 键盘编辑（退格/Delete/←/→/Home/End/Ctrl+A/C/X/输入字符）；返回 true = 已消费。
+// accept 为空表示接受任意可见字符；maxLen>0 限制总长度。Ctrl+V 由主窗分发到页面 OnPaste。
+bool InputEditKey(InputEdit& ed, std::wstring& text, unsigned vk, wchar_t ch, int px,
+                  const std::function<bool(wchar_t)>& accept, size_t maxLen);
+// 粘贴：替换选区，按 accept/maxLen 过滤
+bool InputEditPaste(InputEdit& ed, std::wstring& text, const std::wstring& clip,
+                    const std::function<bool(wchar_t)>& accept, size_t maxLen);
+// 写系统剪贴板（Ctrl+C / Ctrl+X 用）
+bool CopyToClipboard(const std::wstring& s);
 void DrawPill(Draw& d, float x, float y, const std::wstring& text, WinColor fg, WinColor bg, float* outW = nullptr);
 
 std::wstring FmtRate(uint64_t bytesPerSec);

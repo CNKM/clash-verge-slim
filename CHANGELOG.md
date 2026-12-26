@@ -1,5 +1,18 @@
 # 更新记录
 
+## v0.1.3 — 2026-12-26
+
+- **托盘右键菜单改为深色原生风格**：启动时调用 uxtheme `SetPreferredAppMode(ForceDark)` + `FlushMenuThemes`（`src\ui\main\main.cpp` 的 `EnableDarkPopupMenus`），通知区域图标右键菜单跟随 Windows 11 深色原生菜单（炭黑底、细描边、勾选标记、分隔线、悬停高亮）；菜单项与顺序不变（显示主窗口 / 系统代理 / TUN 模式 / 模式：规则·全局·直连 / 退出）。
+- **输入框支持鼠标点击定位光标与拖拉选择文字**（`pages_common` 新增 `InputEdit` 光标 / 选区模型）：
+  - 点击定位光标、按住拖动选中（蓝色选区高亮）、选中后直接打字替换；
+  - 键盘：退格 / Delete 删选区或单字、← / → / Home / End、Ctrl+A 全选、Ctrl+C 复制、Ctrl+X 剪切、Ctrl+V 粘贴；
+  - 文字超出框宽时随光标水平滚动；
+  - 接入：设置页（混合端口、系统代理绕过，同时补上粘贴）、订阅页（URL 导入框、编辑弹窗的名称 / URL / 自动更新间隔）、代理页搜索框。
+- **状态栏模式三色**：规则 / 全局 / 直连 改为绿（`#2FD48A`）/ 蓝（`#4C8DFF`）/ 紫（`#9B8CFF`），与托盘图标右下色圈一致；选中的格子带同色底，未选中的也按各自颜色淡显。
+- **关闭 TUN 慢的加固**：根因是后台长任务占住任务队列（测速此前已改独立线程）；本次再补两道保险——`ServiceClient` 命名管道请求改为重叠 I/O + 每次请求 8 秒总超时（服务端卡住不再无限阻塞队列），TUN 与系统代理开关改为插队任务（`PostUrgent`），不再排在后台任务之后。独立计时（`verge-svc --console`，不开 TUN）：stop 往返 0 ms、start 515 ms、status 0 ms。
+- **清理遗留尾巴**：删除更名前旧数据目录 `%APPDATA%\ClashVergeNative` 与 `build\verge-mihomo.exe.bak`；`resources\bin\verge-mihomo.exe` 由 v1.19.35 更新为 v1.19.36（与 `build\` 一致）；删除过期临时脚本 `gen_lang_files.py`。
+- 版本号 0.1.2 → 0.1.3（程序、服务、文件版本与清单）。
+
 ## v0.1.2 — 2026-12-26
 
 - **侧栏版本号改版**：去掉「已是最新 / 有新版本 vX.Y.Z / 下载中 N% / 重启并更新 / 更新失败」圆角徽标；版本号水平居中显示——已是最新时只有 `v0.1.2`（不可点）；有新版本、下载中（`v0.1.2 35%`）、已下载待重启、更新失败时在版本号前显示小红点，整行可点（确认升级 / 立即重启更新 / 重试下载）。删除 5 个废弃文案 key `sidebar.update_available/latest/downloading/restart_update/update_failed`（中英各 272 → 267）。

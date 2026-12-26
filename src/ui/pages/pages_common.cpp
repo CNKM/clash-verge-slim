@@ -63,22 +63,199 @@ void DrawSegmented(Draw& d, const RectF& r, const std::vector<std::wstring>& ite
   }
 }
 
-void DrawInputBox(Draw& d, const RectF& r, const std::wstring& text, const std::wstring& placeholder, bool focused) {
+namespace {
+// 每个字符的累计宽度：pref[i] = 前 i 个字符的宽度和（绘制与命中用同一份宽度，光标位置一致）
+void InputPrefixWidths(const std::wstring& text, int px, int weight, std::vector<float>* pref) {
+  pref->assign(text.size() + 1, 0.0f);
+  for (size_t i = 0; i < text.size(); ++i) {
+    (*pref)[i + 1] = (*pref)[i] + MeasureText(std::wstring(1, text[i]), px, weight);
+  }
+}
+}  // namespace
+
+void InputEdit::Clamp(size_t len) {
+  const int n = static_cast<int>(len);
+  if (caret < 0) caret = 0;
+  if (anchor < 0) anchor = 0;
+  if (caret > n) caret = n;
+  if (anchor > n) anchor = n;
+}
+
+int InputIndexAt(const std::wstring& text, const RectF& r, float x, int px, int weight) {
+  std::vector<float> pref;
+  InputPrefixWidths(text, px, weight, &pref);
+  const float local = x - (r.x + 10.0f);
+  int best = 0;
+  float bestD = std::fabs(local);
+  for (size_t i = 1; i <= text.size(); ++i) {
+    const float d = std::fabs(pref[i] - local);
+    if (d < bestD) {
+      bestD = d;
+      best = static_cast<int>(i);
+    }
+  }
+  return best;
+}
+
+void DrawInputBox(Draw& d, const RectF& r, const std::wstring& text, const std::wstring& placeholder, bool focused,
+                  const InputEdit* ed) {
   d.FillRound(r.x, r.y, r.w, r.h, 8.0f, InputBg());
   d.StrokeRound(r.x, r.y, r.w, r.h, 8.0f, focused ? W(theme::ACCENT) : Rgb(0x2E3A4F), 1.0f);
   const int px = d.Px(12);
   const float tx = r.x + 10.0f;
   const float tw = std::max(0.0f, r.w - 20.0f);
+  const float caretTop = r.y + 8.0f, caretBottom = r.y + r.h - 8.0f;
   if (text.empty()) {
     d.Text(placeholder, tx, r.y, tw, r.h, W(theme::DIM), px, 400, 0, 2);
-  } else {
+    if (focused) d.DrawLine(tx + 1.0f, caretTop, tx + 1.0f, caretBottom, W(theme::TEXT), 1.0f);
+    return;
+  }
+  if (!focused || !ed) {
+    // 未聚焦（或调用方没有编辑状态）：只读显示，超宽右侧省略
     const std::wstring shown = ElideRight(text, tw - (focused ? 6.0f : 0.0f), px, 400);
     d.Text(shown, tx, r.y, tw, r.h, W(theme::TEXT), px, 400, 0, 2);
     if (focused) {
       const float cw = std::min(tw - 4.0f, MeasureText(shown, px, 400));
-      d.DrawLine(tx + cw + 1.0f, r.y + 8.0f, tx + cw + 1.0f, r.y + r.h - 8.0f, W(theme::TEXT), 1.0f);
+      d.DrawLine(tx + cw + 1.0f, caretTop, tx + cw + 1.0f, caretBottom, W(theme::TEXT), 1.0f);
+    }
+    return;
+  }
+  std::vector<float> pref;
+  InputPrefixWidths(text, px, 400, &pref);
+  const int n = static_cast<int>(text.size());
+  const int caret = std::clamp(ed->caret, 0, n);
+  const int lo = std::clamp(ed->Lo(), 0, n), hi = std::clamp(ed->Hi(), 0, n);
+  // 水平滚动：光标始终留在可见区（左边裁掉整字，不加省略号）
+  int s = 0;
+  while (s < caret && pref[caret] - pref[s] > tw - 4.0f) ++s;
+  int e = s;
+  while (e < n && pref[e + 1] - pref[s] <= tw) ++e;
+  if (hi > lo) {
+    const int a = std::max(lo, s), b = std::min(hi, e);
+    if (b > a) {
+      const float x0 = tx + pref[a] - pref[s];
+      const float x1 = tx + pref[b] - pref[s];
+      d.FillRound(x0, r.y + 4.0f, std::max(1.0f, x1 - x0), r.h - 8.0f, 3.0f, Rgb(0x4C8DFF, 0.38f));
     }
   }
+  d.Text(text.substr(static_cast<size_t>(s), static_cast<size_t>(e - s)), tx, r.y, tw, r.h, W(theme::TEXT), px, 400,
+         0, 2);
+  const float cx = tx + pref[caret] - pref[s];
+  d.DrawLine(cx + 1.0f, caretTop, cx + 1.0f, caretBottom, W(theme::TEXT), 1.0f);
+}
+
+bool CopyToClipboard(const std::wstring& s) {
+  if (!OpenClipboard(nullptr)) return false;
+  EmptyClipboard();
+  const size_t bytes = (s.size() + 1) * sizeof(wchar_t);
+  HGLOBAL h = GlobalAlloc(GMEM_MOVEABLE, bytes);
+  if (h) {
+    void* p = GlobalLock(h);
+    if (p) {
+      memcpy(p, s.c_str(), bytes);
+      GlobalUnlock(h);
+      if (SetClipboardData(CF_UNICODETEXT, h)) h = nullptr;  // 成功后所有权归系统
+    }
+    if (h) GlobalFree(h);
+  }
+  CloseClipboard();
+  return true;
+}
+
+bool InputEditKey(InputEdit& ed, std::wstring& text, unsigned vk, wchar_t ch, int px,
+                  const std::function<bool(wchar_t)>& accept, size_t maxLen) {
+  (void)px;
+  ed.Clamp(text.size());
+  const int n = static_cast<int>(text.size());
+  auto eraseSel = [&]() -> bool {
+    if (!ed.HasSel()) return false;
+    const int a = ed.Lo(), b = ed.Hi();
+    text.erase(static_cast<size_t>(a), static_cast<size_t>(b - a));
+    ed.Reset(a);
+    return true;
+  };
+  if ((GetKeyState(VK_CONTROL) & 0x8000) != 0 && vk != 0) {
+    if (vk == 'A') {
+      ed.anchor = 0;
+      ed.caret = n;
+      return true;
+    }
+    if (vk == 'C') {
+      if (ed.HasSel()) CopyToClipboard(text.substr(static_cast<size_t>(ed.Lo()), static_cast<size_t>(ed.Hi() - ed.Lo())));
+      return true;
+    }
+    if (vk == 'X') {
+      if (ed.HasSel()) {
+        CopyToClipboard(text.substr(static_cast<size_t>(ed.Lo()), static_cast<size_t>(ed.Hi() - ed.Lo())));
+        eraseSel();
+      }
+      return true;
+    }
+    return false;  // Ctrl+V 由主窗走页面 OnPaste
+  }
+  switch (vk) {
+    case VK_LEFT:
+      if (ed.HasSel()) ed.Reset(ed.Lo());
+      else if (ed.caret > 0) ed.Reset(ed.caret - 1);
+      return true;
+    case VK_RIGHT:
+      if (ed.HasSel()) ed.Reset(ed.Hi());
+      else if (ed.caret < n) ed.Reset(ed.caret + 1);
+      return true;
+    case VK_HOME:
+      ed.Reset(0);
+      return true;
+    case VK_END:
+      ed.Reset(n);
+      return true;
+    case VK_BACK:
+      if (eraseSel()) return true;
+      if (ed.caret > 0) {
+        text.erase(static_cast<size_t>(ed.caret - 1), 1);
+        ed.Reset(ed.caret - 1);
+      }
+      return true;
+    case VK_DELETE:
+      if (eraseSel()) return true;
+      if (ed.caret < n) text.erase(static_cast<size_t>(ed.caret), 1);
+      return true;
+    default:
+      break;
+  }
+  if (ch >= 32 && ch != 127) {
+    if (accept && !accept(ch)) return true;  // 拒收字符但仍算消费
+    const int selLen = ed.HasSel() ? ed.Hi() - ed.Lo() : 0;
+    if (maxLen > 0 && static_cast<size_t>(n - selLen + 1) > maxLen) return true;
+    eraseSel();
+    text.insert(static_cast<size_t>(ed.caret), 1, ch);
+    ed.Reset(ed.caret + 1);
+    return true;
+  }
+  return false;
+}
+
+bool InputEditPaste(InputEdit& ed, std::wstring& text, const std::wstring& clip,
+                    const std::function<bool(wchar_t)>& accept, size_t maxLen) {
+  ed.Clamp(text.size());
+  std::wstring ins;
+  for (wchar_t c : clip) {
+    if (c == L'\r' || c == L'\n' || c == L'\t') c = L' ';
+    if (c < 32 || c == 127) continue;
+    if (accept && !accept(c)) continue;
+    ins.push_back(c);
+  }
+  if (ed.HasSel()) {
+    text.erase(static_cast<size_t>(ed.Lo()), static_cast<size_t>(ed.Hi() - ed.Lo()));
+    ed.Reset(ed.Lo());
+  }
+  if (ins.empty()) return true;
+  if (maxLen > 0) {
+    if (text.size() >= maxLen) return true;
+    if (text.size() + ins.size() > maxLen) ins.resize(maxLen - text.size());
+  }
+  text.insert(static_cast<size_t>(ed.caret), ins);
+  ed.Reset(ed.caret + static_cast<int>(ins.size()));
+  return true;
 }
 
 void DrawPill(Draw& d, float x, float y, const std::wstring& text, WinColor fg, WinColor bg, float* outW) {

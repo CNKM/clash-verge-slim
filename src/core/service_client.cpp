@@ -21,23 +21,34 @@ namespace {
 constexpr wchar_t kPipeName[] = L"\\\\.\\pipe\\clash-verge-slim-svc";
 constexpr wchar_t kServiceName[] = L"ClashVergeSlimSvc";
 
-bool WriteAll(HANDLE h, const void* data, DWORD len) {
-  const char* p = static_cast<const char*>(data);
-  DWORD done = 0;
-  while (done < len) {
-    DWORD n = 0;
-    if (!WriteFile(h, p + done, len - done, &n, nullptr) || n == 0) return false;
-    done += n;
-  }
-  return true;
-}
+// 一次管道请求的总超时：服务端卡住（例如停核心/配置预检慢）时不再无限阻塞调用方
+constexpr DWORD kPipeTimeoutMs = 8000;
 
-bool ReadAll(HANDLE h, void* data, DWORD len) {
-  char* p = static_cast<char*>(data);
+// 重叠 I/O 读写：整次请求共用一个截止时间；超时返回 false（不再挂死任务队列）
+bool PipeIo(HANDLE h, HANDLE ev, bool write, void* buf, DWORD len, ULONGLONG deadline) {
   DWORD done = 0;
   while (done < len) {
+    const ULONGLONG now = GetTickCount64();
+    if (now >= deadline) return false;
+    const DWORD remain = static_cast<DWORD>(deadline - now);
+    ResetEvent(ev);
+    OVERLAPPED ov{};
+    ov.hEvent = ev;
+    char* p = static_cast<char*>(buf) + done;
+    const DWORD chunk = len - done;
+    const BOOL r = write ? WriteFile(h, p, chunk, nullptr, &ov) : ReadFile(h, p, chunk, nullptr, &ov);
+    if (!r) {
+      const DWORD e = GetLastError();
+      if (e != ERROR_IO_PENDING) return false;
+      if (WaitForSingleObject(ev, remain) != WAIT_OBJECT_0) {
+        CancelIoEx(h, &ov);
+        DWORD dn = 0;
+        GetOverlappedResult(h, &ov, &dn, TRUE);  // 等取消完成，避免 OVERLAPPED 提前失效
+        return false;
+      }
+    }
     DWORD n = 0;
-    if (!ReadFile(h, p + done, len - done, &n, nullptr) || n == 0) return false;
+    if (!GetOverlappedResult(h, &ov, &n, FALSE) || n == 0) return false;
     done += n;
   }
   return true;
@@ -46,25 +57,34 @@ bool ReadAll(HANDLE h, void* data, DWORD len) {
 ApiResult Request(const nlohmann::json& req, nlohmann::json* data, std::string* err) {
   HANDLE h = INVALID_HANDLE_VALUE;
   for (int attempt = 0; attempt < 2; ++attempt) {
-    h = CreateFileW(kPipeName, GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    h = CreateFileW(kPipeName, GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr);
     if (h != INVALID_HANDLE_VALUE) break;
     WaitNamedPipeW(kPipeName, 250);
   }
   if (h == INVALID_HANDLE_VALUE) {
     return ApiResult::Fail("service pipe unavailable (err " + std::to_string(GetLastError()) + ")");
   }
+  HANDLE ev = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+  if (!ev) {
+    CloseHandle(h);
+    return ApiResult::Fail("service pipe event failed");
+  }
+  const ULONGLONG deadline = GetTickCount64() + kPipeTimeoutMs;
   const std::string body = req.dump();
-  const uint32_t len = static_cast<uint32_t>(body.size());
-  bool ok = WriteAll(h, &len, 4) && WriteAll(h, body.data(), len);
+  uint32_t len = static_cast<uint32_t>(body.size());
+  bool ok = PipeIo(h, ev, true, &len, 4, deadline) &&
+            PipeIo(h, ev, true, const_cast<char*>(body.data()), len, deadline);
   uint32_t rlen = 0;
-  if (ok) ok = ReadAll(h, &rlen, 4) && rlen > 0 && rlen <= (1u << 20);
+  if (ok) ok = PipeIo(h, ev, false, &rlen, 4, deadline) && rlen > 0 && rlen <= (1u << 20);
   std::string rbody;
   if (ok) {
     rbody.resize(rlen);
-    ok = ReadAll(h, rbody.data(), rlen);
+    ok = PipeIo(h, ev, false, rbody.data(), rlen, deadline);
   }
+  const bool timedOut = GetTickCount64() >= deadline;
+  CloseHandle(ev);
   CloseHandle(h);
-  if (!ok) return ApiResult::Fail("service pipe I/O failed");
+  if (!ok) return ApiResult::Fail(timedOut ? "service pipe timeout" : "service pipe I/O failed");
   try {
     nlohmann::json resp = nlohmann::json::parse(rbody);
     const bool rok = resp.value("ok", false);

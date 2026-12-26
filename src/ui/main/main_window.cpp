@@ -487,24 +487,25 @@ void MainWindow::DrawStatusBar(Draw& d) {
     x = coreBtn.right() + 10.0f;
   }
 
-  // ---- 模式切换 ----
+  // ---- 模式切换（三色与托盘图标右下色圈一致：规则=绿、全局=蓝、直连=紫）----
   {
     const RectF seg{ x, top, 132.0f, 20.0f };
     const int sel = s.mode == L"global" ? 1 : (s.mode == L"direct" ? 2 : 0);
     const std::wstring labels[3] = { i18n::T("mode.rule"), i18n::T("mode.global"), i18n::T("mode.direct") };
+    const uint32_t modeCol[3] = { 0x2FD48A, 0x4C8DFF, 0x9B8CFF };
     d.FillRound(seg.x, seg.y, seg.w, seg.h, 6.0f, InputBg());
     const float iw = seg.w / 3.0f;
     for (int i = 0; i < 3; ++i) {
       const float ix = seg.x + iw * static_cast<float>(i);
       const bool on = i == sel;
       if (on) {
-        d.FillRound(ix + 1.5f, seg.y + 1.5f, iw - 3.0f, seg.h - 3.0f, 4.5f, Rgb(0x4C8DFF, running ? 0.22f : 0.10f));
+        d.FillRound(ix + 1.5f, seg.y + 1.5f, iw - 3.0f, seg.h - 3.0f, 4.5f, Rgb(modeCol[i], running ? 0.22f : 0.10f));
       } else if (running && statusHot_ == 2 + i) {
         d.FillRound(ix + 1.5f, seg.y + 1.5f, iw - 3.0f, seg.h - 3.0f, 4.5f, WhiteHoverBg());
       }
       d.Text(labels[i], ix, seg.y, iw, seg.h,
-             on ? Rgb(0x4C8DFF, running ? 1.0f : 0.45f) : W(theme::MUTED, running ? 1.0f : 0.45f), px, on ? 600 : 400,
-             2, 2);
+             on ? Rgb(modeCol[i], running ? 1.0f : 0.45f) : Rgb(modeCol[i], running ? 0.70f : 0.35f), px,
+             on ? 600 : 400, 2, 2);
       if (running) statusHits_.push_back({ RectF{ ix, seg.y, iw, seg.h }, 2 + i });
     }
     x = seg.right() + 12.0f;
