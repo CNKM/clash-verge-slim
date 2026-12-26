@@ -60,6 +60,13 @@ bool InputEditPaste(InputEdit& ed, std::wstring& text, const std::wstring& clip,
 bool CopyToClipboard(const std::wstring& s);
 void DrawPill(Draw& d, float x, float y, const std::wstring& text, WinColor fg, WinColor bg, float* outW = nullptr);
 
+// 按 1024 进位拆成「数字 + 单位」两段：数字最多 4 个字符（99.9 / 999），进位后四舍五入到 1000 自动升档。
+struct ScaledValue {
+  std::wstring num;
+  std::wstring unit;
+};
+ScaledValue FmtRateParts(uint64_t bytesPerSec);  // B/s KB/s MB/s GB/s TB/s
+ScaledValue FmtTotalParts(uint64_t bytes);       // B KB MB GB TB
 std::wstring FmtRate(uint64_t bytesPerSec);
 std::wstring FmtTraffic(uint64_t bytes);
 std::wstring FmtTime(long long unixSec, bool dateOnly = false);

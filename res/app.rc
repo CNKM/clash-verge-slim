@@ -27,11 +27,11 @@ BEGIN
     BEGIN
       VALUE "CompanyName", "VCOLCO (unofficial fork)"
       VALUE "FileDescription", "Clash Verge Slim"
-      VALUE "FileVersion", "0.1.4"
+      VALUE "FileVersion", "0.1.5"
       VALUE "InternalName", "ClashVergeSlim"
       VALUE "OriginalFilename", "ClashVergeSlim.exe"
       VALUE "ProductName", "Clash Verge Slim"
-      VALUE "ProductVersion", "0.1.4"
+      VALUE "ProductVersion", "0.1.5"
       VALUE "Comments", "Unofficial GPL-3.0 fork based on Clash Verge Rev"
     END
   END

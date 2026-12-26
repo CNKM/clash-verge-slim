@@ -35,7 +35,7 @@ Only with AI can you be this cocky.
 | Proxy page: groups, node picker, search, speed test | WebView / Tauri / Electron / React |
 | Profiles page: URL / local YAML import, auto-update, editor | Scripts, merge, rule-override chains |
 | Settings: system proxy, TUN, port, autostart, language, core & GeoIP updates | Connections page, Rules page, Logs page |
-| Status bar: core state, mode, current profile / node, live speed, indicator dots | WebDAV, cloud sync, themes, plugins |
+| Status bar: core state, mode, current profile / node, indicator dots; sidebar bottom: live speed · session totals (↑/↓) | WebDAV, cloud sync, themes, plugins |
 | Tray icon that changes color with state, one-click system proxy / TUN | UWP loopback, Tailscale, global hotkeys |
 | Windows 10/11 x64 native (Win32 + D3D11 + D2D + DirectWrite) | Cross-platform, Linux / macOS builds |
 
@@ -79,8 +79,14 @@ Other clients ship feature conferences. We ship a proxy switch.
 - Core state: while running shows only a green dot + `Core running`; when stopped / starting / failed shows `Start / Starting… / Retry` — no stop button, no controller port
 - Mode switch: Rule / Global / Direct
 - Current profile, current node (click jumps to the Proxy page)
-- Live speed: fixed-width area, ↑ orange `#F2994A` / ↓ green `#2FD48A`, grey `—` when not running
 - System proxy / TUN indicator dots (red / green)
+
+### Sidebar bottom: speed · totals
+- Two lines above the version label: `↑ 12.3 KB/s · 1.2 GB` / `↓ 1.2 MB/s · 3.4 GB`
+- Arrow colors match the status bar: ↑ orange `#F2994A` / ↓ green `#2FD48A`; left of `·` is the live rate, right is the **session total** (accumulated since app start, kept across core restarts / profile switches, cleared on exit, not written to disk)
+- Column aligned: the arrow column, number column (right-aligned) and unit column (left-aligned) have fixed widths, so the units of both rows line up and numbers don't jitter
+- 1024-based: rates `B/s KB/s MB/s GB/s TB/s`, totals `B KB MB GB TB`; values under 100 keep one decimal, 100 and above are rounded, and rounding up to 1000 promotes to the next unit (e.g. 1023.6 KB → 1.0 MB)
+- Not running / starting: grey arrows + a centered `—` in the rate column; totals stay visible
 
 ### Core & data updates
 - **Core update**: GitHub Release of `MetaCubeX/mihomo` (Windows amd64 v2 asset `mihomo-windows-amd64-v2-<tag>.zip`) → 8-thread Range parallel download, SHA-256 check, `tar` extraction, `-v` version check → replace the core and restart it; installing is blocked while TUN is on
@@ -90,7 +96,7 @@ Other clients ship feature conferences. We ship a proxy switch.
 
 ### Version label & self-update
 - About 9 seconds after start a **background thread** checks GitHub Releases (latest of `CNKM/clash-verge-slim`), without blocking the UI; failures are silent
-- The version label is **centered** at the bottom-left of the sidebar (e.g. `v0.1.4`): when up to date it is just the version and not clickable; when an update is available a **small red dot** appears before it and the whole line is clickable → confirmation "Version vX.Y.Z is available. Download and update now?" → "Download & update" → while downloading it reads `v0.1.2 35%` (with the dot) → once downloaded the dot + version come back and a click restarts and updates immediately (`Updating…`); a failed update also shows dot + version, click to retry the download
+- The version label is **centered** at the bottom-left of the sidebar (e.g. `v0.1.5`): when up to date it is just the version and not clickable; when an update is available a **small red dot** appears before it and the whole line is clickable → confirmation "Version vX.Y.Z is available. Download and update now?" → "Download & update" → while downloading it reads `v0.1.2 35%` (with the dot) → once downloaded the dot + version come back and a click restarts and updates immediately (`Updating…`); a failed update also shows dot + version, click to retry the download
 - Download: release package `clash-verge-slim-v<X.Y.Z>-win64.zip` goes to `<data dir>\app-update\`, 8-thread Range parallel with progress
 - Install: extracted to `<data dir>\app-update\extract-<version>` with `ClashVergeSlim.exe` verified → app exits → a temporary PowerShell script waits for the process to exit and **overwrites the app directory in full** with the package (`ClashVergeSlim.exe`, `verge-svc.exe`, `verge-mihomo.exe`, `data\language`, `data\geo`, ...) → relaunches the app
 - **Never touches** your profiles and settings in `%APPDATA%\ClashVergeSlim`
@@ -169,16 +175,6 @@ Output: `build\ClashVergeSlim.exe`, `build\verge-svc.exe` (release under `build\
 
 The root `.gitignore` ignores `build\`, `dist\`, `resources\bin\`, `resources\geo\`, logs and IDE files. `verge-mihomo.exe` and the GeoIP data are large and not in the repo: for your own build put the official binary at `resources\bin\verge-mihomo.exe` and GeoIP data under `resources\geo\` (`build.cmd` copies them to `build\`). `publish-github.ps1` talks to the GitHub REST API (`-ReplaceExisting` updates an existing Release body and replaces the same-named asset).
 
-## Tests
-
-```
-tests\C01\run_tests.cmd        # config / profiles / filter / runtime config (115 PASS)
-tests\C02\build_test.cmd       # mihomo control, core process, system proxy, autostart (36 PASS)
-tests\S01\run_test.cmd         # TUN service side (17 PASS)
-tests\B01\run-selftest.cmd     # shell --selftest
-tests\T01\run_e2e.cmd          # end-to-end (sandbox 17897/19097, 21 PASS)
-```
-
 ## Project layout
 
 ```
@@ -197,7 +193,6 @@ src\ui\pages\        the three pages (Proxy / Profiles / Settings) and shared co
 src\service\         verge-svc.exe (TUN service)
 packaging\           release staging and GitHub REST publishing scripts
 docs\                release notes, UI screenshots (docs\screenshots), icon state overview
-tests\               test scripts and reports
 CHANGELOG.md         changelog
 ```
 

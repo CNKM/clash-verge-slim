@@ -1,8 +1,0 @@
-proxies:
-  - { name: 'CV-1', type: ss, server: cv.example.com, port: 443, cipher: aes-128-gcm, password: dummy }
-proxy-groups:
-  - name: 'PROXY'
-    type: select
-    proxies: ['CV-1', 'DIRECT']
-rules:
-  - 'MATCH,PROXY'

@@ -370,6 +370,49 @@ void MainWindow::DrawSidebar(Draw& d) {
   // 有新版本 / 下载中 / 已下载待重启 / 更新失败：版本号前加小红点，整行可点（升级 / 重启 / 重试）
   const float sbBottom = sidebar_.y + sidebar_.h;
   const int pxV = d.Px(10);
+  // 速率 · 本次运行累计（两行；箭头颜色同状态栏：↑ 橙 #F2994A / ↓ 绿 #2FD48A）。
+  // 列对齐：箭头列、数字列（右对齐）、单位列（左对齐）都定宽 → 上下两行的单位在同一列。
+  {
+    const bool running = snap.core_state == CoreState::Running;
+    const WinColor upCol = running ? Rgb(0xF2994A) : W(theme::DIM);
+    const WinColor downCol = running ? W(theme::GREEN) : W(theme::DIM);
+    const WinColor numCol = running ? W(theme::TEXT) : W(theme::DIM);
+    const WinColor unitCol = running ? W(theme::MUTED) : W(theme::DIM);
+    const WinColor totCol = W(theme::MUTED);
+    const WinColor sepCol = W(theme::DIM);
+    const float arrowW = std::max(MeasureText(L"↑", pxV, 600), MeasureText(L"↓", pxV, 600));
+    const float numW = std::max(MeasureText(L"99.9", pxV, 600), MeasureText(L"999", pxV, 600));
+    float rateUnitW = 0.0f;
+    for (const wchar_t* u : { L"B/s", L"KB/s", L"MB/s", L"GB/s", L"TB/s" })
+      rateUnitW = std::max(rateUnitW, MeasureText(u, pxV, 600));
+    float totUnitW = 0.0f;
+    for (const wchar_t* u : { L"B", L"KB", L"MB", L"GB", L"TB" })
+      totUnitW = std::max(totUnitW, MeasureText(u, pxV, 600));
+    const float sepW = MeasureText(L"·", pxV, 600);
+    const float gArrow = 3.0f, gNumUnit = 2.0f, gSep = 5.0f, rowH = 16.0f;
+    const float rateW = numW + gNumUnit + rateUnitW;
+    const float lineW = arrowW + gArrow + rateW + gSep + sepW + gSep + numW + gNumUnit + totUnitW;
+    const float x0 = sidebar_.x + (sidebar_.w - lineW) * 0.5f;
+    auto drawLine = [&](float y, const wchar_t* arrow, WinColor arrowCol, const ScaledValue& rate,
+                        const ScaledValue& tot) {
+      float x = x0;
+      d.Text(arrow, x, y, arrowW + 2.0f, rowH, arrowCol, pxV, 600, 0, 2);
+      x += arrowW + gArrow;
+      if (running) {
+        d.Text(rate.num, x, y, numW, rowH, numCol, pxV, 600, 1, 2);
+        d.Text(rate.unit, x + numW + gNumUnit, y, rateUnitW + 2.0f, rowH, unitCol, pxV, 600, 0, 2);
+      } else {
+        d.Text(L"—", x, y, rateW, rowH, W(theme::DIM), pxV, 600, 2, 2);  // 未运行：破折号居中，避免离箭头太远
+      }
+      x += rateW + gSep;
+      d.Text(L"·", x, y, sepW + 2.0f, rowH, sepCol, pxV, 600, 0, 2);
+      x += sepW + gSep;
+      d.Text(tot.num, x, y, numW, rowH, totCol, pxV, 600, 1, 2);
+      d.Text(tot.unit, x + numW + gNumUnit, y, totUnitW + 2.0f, rowH, totCol, pxV, 600, 0, 2);
+    };
+    drawLine(sbBottom - 64.0f, L"↑", upCol, FmtRateParts(snap.traffic_up), FmtTotalParts(snap.traffic_total_up));
+    drawLine(sbBottom - 48.0f, L"↓", downCol, FmtRateParts(snap.traffic_down), FmtTotalParts(snap.traffic_total_down));
+  }
   {
     const int st = snap.app_update_state;
     const bool dot = (st == 3 || st == 4 || st == 5 || st == 7);
@@ -511,17 +554,9 @@ void MainWindow::DrawStatusBar(Draw& d) {
     x = seg.right() + 12.0f;
   }
 
-  // ---- 右侧：速率（定宽 + 箭头着色） · 系统代理/TUN（绿灯=开，红灯=关）----
+  // ---- 右侧：系统代理/TUN（绿灯=开，红灯=关）；速率已移到侧栏底部（版本号上方），这里不再重复 ----
   const std::wstring spLabel = i18n::T("status.sysproxy");
   const std::wstring tunLabel = L"TUN";
-  // 定宽：取各量级最宽候选串作为数值字段宽度，数值右对齐；箭头单独着色。
-  const float arrowW = MeasureText(L"↑", px, 600);
-  float valW = 0.0f;
-  for (const wchar_t* sample : { L"1023 B/s", L"99.9 KB/s", L"1023 KB/s", L"99.9 MB/s", L"1023 MB/s", L"99.9 GB/s" }) {
-    valW = std::max(valW, MeasureText(sample, px, 600));
-  }
-  const float partGap = 14.0f;
-  const float wRate = arrowW + 3.0f + valW + partGap + arrowW + 3.0f + valW;
   const float wSp = 12.0f + MeasureText(spLabel, px, 400);
   const float wTun = 12.0f + MeasureText(tunLabel, px, 400);
   float rx = statusBar_.x + statusBar_.w - 12.0f;
@@ -532,23 +567,6 @@ void MainWindow::DrawStatusBar(Draw& d) {
   rx -= wSp;
   d.FillCircle(rx + 4.0f, cy, 4.0f, s.system_proxy ? W(theme::GREEN) : W(theme::RED));
   d.Text(spLabel, rx + 12.0f, statusBar_.y, wSp, statusBar_.h, W(theme::MUTED), px, 400, 0, 2);
-  rx -= 14.0f;
-  rx -= wRate;
-  {
-    const std::wstring upVal = running ? FmtRate(s.traffic_up) : L"—";
-    const std::wstring downVal = running ? FmtRate(s.traffic_down) : L"—";
-    const WinColor upColor = running ? Rgb(0xF2994A) : W(theme::DIM);
-    const WinColor downColor = running ? W(theme::GREEN) : W(theme::DIM);
-    const WinColor valColor = running ? W(theme::TEXT) : W(theme::DIM);
-    float qx = rx;
-    d.Text(L"↑", qx, statusBar_.y, arrowW + 2.0f, statusBar_.h, upColor, px, 600, 0, 2);
-    qx += arrowW + 3.0f;
-    d.Text(upVal, qx, statusBar_.y, valW, statusBar_.h, valColor, px, 600, 1, 2);
-    qx += valW + partGap;
-    d.Text(L"↓", qx, statusBar_.y, arrowW + 2.0f, statusBar_.h, downColor, px, 600, 0, 2);
-    qx += arrowW + 3.0f;
-    d.Text(downVal, qx, statusBar_.y, valW, statusBar_.h, valColor, px, 600, 1, 2);
-  }
   const float rightStart = rx - 12.0f;
 
   // ---- 中部：当前订阅 / 当前节点（点击跳转）----

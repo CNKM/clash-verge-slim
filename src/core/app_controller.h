@@ -50,7 +50,7 @@ struct GroupView {
   std::vector<NodeView> nodes;
 };
 
-  inline constexpr wchar_t kAppVersion[] = L"0.1.4";
+  inline constexpr wchar_t kAppVersion[] = L"0.1.5";
 
 struct AppSnapshot {
   CoreState core_state = CoreState::Stopped;
@@ -83,6 +83,7 @@ struct AppSnapshot {
   unsigned long core_pid = 0;
   bool running_via_service = false;
   uint64_t traffic_up = 0, traffic_down = 0;
+  uint64_t traffic_total_up = 0, traffic_total_down = 0;  // 本次运行累计（程序启动起，核心重启不清零）
   Settings settings;
   std::vector<ProfileView> profiles;
   std::vector<GroupView> groups;
@@ -238,6 +239,7 @@ class AppController {
   std::wstring focus_group_;  // 用户最近手动选节点的分组；状态栏「当前节点」跟随它，未选过则取第一个分组
   std::vector<std::wstring> updating_uids_;
   std::atomic<uint64_t> traffic_up_{0}, traffic_down_{0};
+  std::atomic<uint64_t> traffic_total_up_{0}, traffic_total_down_{0};  // 只在程序启动时为 0，StopTraffic 不清
 
   // 仅 worker 线程使用
   std::unique_ptr<MihomoClient> client_;

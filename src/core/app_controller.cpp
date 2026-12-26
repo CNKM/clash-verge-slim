@@ -355,6 +355,8 @@ void AppController::StartTraffic() {
           [this](const TrafficSample& s) {
             traffic_up_.store(s.up);
             traffic_down_.store(s.down);
+            traffic_total_up_.fetch_add(s.up, std::memory_order_relaxed);
+            traffic_total_down_.fetch_add(s.down, std::memory_order_relaxed);
           },
           &traffic_stop_);
       if (traffic_stop_.load() || quitting_.load()) break;
@@ -1243,6 +1245,8 @@ AppSnapshot AppController::Snapshot() const {
   s.running_via_service = running_via_service_;
   s.traffic_up = traffic_up_.load();
   s.traffic_down = traffic_down_.load();
+  s.traffic_total_up = traffic_total_up_.load();
+  s.traffic_total_down = traffic_total_down_.load();
   s.settings = settings_;
   for (const auto& p : profiles_.items) {
     ProfileView v;

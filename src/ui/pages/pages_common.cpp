@@ -270,23 +270,49 @@ void DrawPill(Draw& d, float x, float y, const std::wstring& text, WinColor fg, 
   if (outW) *outW = w;
 }
 
-std::wstring FmtRate(uint64_t bps) {
-  // 单位按量级切换，且控制位数（<100 保留 1 位小数，>=100 取整），让数值字段在定宽内不溢出。
-  wchar_t buf[64];
-  if (bps < 1024ULL) {
-    swprintf_s(buf, L"%llu B/s", static_cast<unsigned long long>(bps));
-  } else if (bps < 1024ULL * 1024ULL) {
-    const double kb = static_cast<double>(bps) / 1024.0;
-    if (kb < 100.0) swprintf_s(buf, L"%.1f KB/s", kb);
-    else swprintf_s(buf, L"%.0f KB/s", kb);
-  } else if (bps < 1024ULL * 1024ULL * 1024ULL) {
-    const double mb = static_cast<double>(bps) / (1024.0 * 1024.0);
-    if (mb < 100.0) swprintf_s(buf, L"%.1f MB/s", mb);
-    else swprintf_s(buf, L"%.0f MB/s", mb);
-  } else {
-    swprintf_s(buf, L"%.1f GB/s", static_cast<double>(bps) / (1024.0 * 1024.0 * 1024.0));
+namespace {
+
+// 1024 进位，拆成「数字 + 单位」两段：数字最多 4 个字符（99.9 / 999），
+// 进位后四舍五入到 1000 自动升档（1023.6 KB → 1.0 MB），不会出现 "1024 KB" 这种越界写法。
+ScaledValue ScaleToParts(double v, const wchar_t* const* units, int count) {
+  int u = 0;
+  while (u < count - 1 && v >= 1024.0) {
+    v /= 1024.0;
+    ++u;
   }
-  return buf;
+  for (;;) {
+    wchar_t buf[32];
+    if (v < 0.05) {
+      wcscpy_s(buf, L"0");
+    } else if (v < 99.95) {
+      swprintf_s(buf, L"%.1f", v);
+    } else if (v < 999.5 || u >= count - 1) {
+      swprintf_s(buf, L"%.0f", v);
+    } else {
+      v /= 1024.0;
+      ++u;
+      continue;
+    }
+    return ScaledValue{ buf, units[u] };
+  }
+}
+
+const wchar_t* const kRateUnits[] = { L"B/s", L"KB/s", L"MB/s", L"GB/s", L"TB/s" };
+const wchar_t* const kSizeUnits[] = { L"B", L"KB", L"MB", L"GB", L"TB" };
+
+}  // namespace
+
+ScaledValue FmtRateParts(uint64_t bytesPerSec) {
+  return ScaleToParts(static_cast<double>(bytesPerSec), kRateUnits, 5);
+}
+
+ScaledValue FmtTotalParts(uint64_t bytes) {
+  return ScaleToParts(static_cast<double>(bytes), kSizeUnits, 5);
+}
+
+std::wstring FmtRate(uint64_t bytesPerSec) {
+  const ScaledValue p = FmtRateParts(bytesPerSec);
+  return p.num + L" " + p.unit;
 }
 
 std::wstring FmtTraffic(uint64_t bytes) {

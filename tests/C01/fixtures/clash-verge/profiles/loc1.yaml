@@ -1,8 +1,0 @@
-proxies:
-  - { name: 'LOC-1', type: ss, server: loc.example.com, port: 443, cipher: aes-128-gcm, password: dummy }
-proxy-groups:
-  - name: 'PROXY'
-    type: select
-    proxies: ['LOC-1', 'DIRECT']
-rules:
-  - 'MATCH,PROXY'

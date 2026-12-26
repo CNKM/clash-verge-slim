@@ -10,7 +10,7 @@ inline constexpr wchar_t kServiceDisplayName[] = L"Clash Verge Slim Service";
 inline constexpr wchar_t kRegistryKey[] = L"SOFTWARE\\ClashVergeSlim";
 inline constexpr wchar_t kRegistryAllowedSid[] = L"AllowedUserSid";
 inline constexpr wchar_t kRegistryCoreSha256[] = L"CoreSha256";
-inline constexpr wchar_t kVersion[] = L"0.1.4";
+inline constexpr wchar_t kVersion[] = L"0.1.5";
 inline constexpr wchar_t kFallbackLogPath[] = L"C:\\ProgramData\\ClashVergeSlim\\logs\\service.log";
 
 std::string WideToUtf8(const std::wstring& w);

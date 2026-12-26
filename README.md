@@ -35,7 +35,7 @@ Windows 原生，就这一句：Win32 + Direct3D 11 + Direct2D 1.1 + DirectWrite
 | 代理页：分组、选节点、搜索、测速 | WebView / Tauri / Electron / React |
 | 订阅页：URL / 本地 YAML 导入、自动更新、编辑 | 脚本、合并、覆写规则链 |
 | 设置页：系统代理、TUN、端口、自启、语言、内核与 GeoIP 更新 | 连接页、规则页、日志页 |
-| 底部状态栏：核心状态、模式、当前订阅 / 节点、实时速率、指示灯 | WebDAV、云同步、主题、插件 |
+| 底部状态栏：核心状态、模式、当前订阅 / 节点、指示灯；侧栏底部：实时速率 · 本次运行累计（↑/↓） | WebDAV、云同步、主题、插件 |
 | 托盘图标随状态变色、系统代理 / TUN 一键开关 | UWP loopback、Tailscale、全局热键 |
 | Windows 10/11 x64 原生（Win32 + D3D11 + D2D + DirectWrite） | 跨平台、Linux / macOS 版 |
 
@@ -79,8 +79,14 @@ Windows 原生，就这一句：Win32 + Direct3D 11 + Direct2D 1.1 + DirectWrite
 - 核心状态：运行中只显示绿点 +「核心运行中」；未运行 / 启动中 / 失败时显示「启动 / 启动中… / 重试」，不显示停止按钮、不显示控制器端口
 - 模式切换：规则 / 全局 / 直连
 - 当前订阅、当前节点（点击跳转到代理页）
-- 实时速率：定宽区域，↑ 橙 `#F2994A` / ↓ 绿 `#2FD48A`，未运行时灰色「—」
 - 系统代理 / TUN 状态指示灯（红 / 绿圆点）
+
+### 侧栏底部：速率 · 累计
+- 版本号上方两行：`↑ 12.3 KB/s · 1.2 GB` / `↓ 1.2 MB/s · 3.4 GB`
+- 箭头颜色同状态栏：↑ 橙 `#F2994A` / ↓ 绿 `#2FD48A`；`·` 左边是实时速率，右边是**本次运行**累计（程序启动起累加，核心重启 / 换订阅不清零，退出清零，不写盘）
+- 列对齐：箭头列、数字列（右对齐）、单位列（左对齐）都定宽，上下两行单位在同一列，数字不随位数变化左右跳
+- 1024 进位：速率 `B/s KB/s MB/s GB/s TB/s`、累计 `B KB MB GB TB`；数字 <100 保留 1 位小数、≥100 取整，四舍五入到 1000 自动升档（如 1023.6 KB → 1.0 MB）
+- 未运行 / 启动中：灰箭头 + 速率列居中「—」，累计值保留
 
 ### 内核与数据更新
 - **内核更新**：`MetaCubeX/mihomo` 的 GitHub Release（Windows amd64 v2 资产 `mihomo-windows-amd64-v2-<tag>.zip`）→ 8 线程 Range 并行下载、SHA-256 校验、`tar` 解包、`-v` 校验版本 → 替换内核并重启核心；TUN 开启中禁止安装
@@ -90,7 +96,7 @@ Windows 原生，就这一句：Win32 + Direct3D 11 + Direct2D 1.1 + DirectWrite
 
 ### 版本号与自动更新
 - 启动约 9 秒后**后台线程**检查 GitHub Releases（`CNKM/clash-verge-slim` 的 latest），不影响界面操作；检查失败静默
-- 侧栏左下角**版本号水平居中**显示（如 `v0.1.4`）：已是最新时只有版本号、不可点；有新版本时版本号前出现**小红点**，整行可点 → 确认框「发现新版本 vX.Y.Z，是否现在下载并更新？」→「下载并更新」→ 下载中显示 `v0.1.2 35%`（前有红点）→ 下载完成显示红点 + 版本号，点击立即重启并更新（`正在更新…`）；更新失败同样显示红点 + 版本号，点击重试下载
+- 侧栏左下角**版本号水平居中**显示（如 `v0.1.5`）：已是最新时只有版本号、不可点；有新版本时版本号前出现**小红点**，整行可点 → 确认框「发现新版本 vX.Y.Z，是否现在下载并更新？」→「下载并更新」→ 下载中显示 `v0.1.2 35%`（前有红点）→ 下载完成显示红点 + 版本号，点击立即重启并更新（`正在更新…`）；更新失败同样显示红点 + 版本号，点击重试下载
 - 下载：发布包 `clash-verge-slim-v<X.Y.Z>-win64.zip` 落到 `<数据目录>\app-update\`，8 线程 Range 并行、显示进度
 - 安装：解压到 `<数据目录>\app-update\extract-<版本>` 并校验 `ClashVergeSlim.exe` → 程序退出 → 临时 PowerShell 脚本等待进程退出后把发布包**全量覆盖程序目录**（`ClashVergeSlim.exe`、`verge-svc.exe`、`verge-mihomo.exe`、`data\language`、`data\geo` 等）→ 重新启动程序
 - **不动** `%APPDATA%\ClashVergeSlim` 里的订阅与设置
@@ -169,16 +175,6 @@ build-service.cmd    # 单独构建 verge-svc.exe（debug）
 
 仓库根的 `.gitignore` 已忽略 `build\`、`dist\`、`resources\bin\`、`resources\geo\`、日志与 IDE 文件。`verge-mihomo.exe` 与 GeoIP 数据体积较大、不进仓库：自行构建时把官方二进制放到 `resources\bin\verge-mihomo.exe`、GeoIP 数据放到 `resources\geo\`（`build.cmd` 会自动复制到 `build\`）。发布脚本 `publish-github.ps1` 走 GitHub REST API（`-ReplaceExisting` 可更新已有 Release 的正文并替换同名资产）。
 
-## 测试
-
-```
-tests\C01\run_tests.cmd        # 配置 / 订阅 / 过滤 / 运行配置（115 PASS）
-tests\C02\build_test.cmd       # mihomo 控制、核心进程、系统代理、自启（36 PASS）
-tests\S01\run_test.cmd         # TUN 服务端（17 PASS）
-tests\B01\run-selftest.cmd     # 壳 --selftest
-tests\T01\run_e2e.cmd          # 端到端（沙箱 17897/19097，21 PASS）
-```
-
 ## 项目结构
 
 ```
@@ -197,7 +193,6 @@ src\ui\pages\        三页实现（代理 / 订阅 / 设置）与共享控件�
 src\service\         verge-svc.exe（TUN 服务）
 packaging\           发布打包与 GitHub REST 发布脚本
 docs\                发布说明、界面截图（docs\screenshots）、图标状态总览
-tests\               测试脚本与报告
 CHANGELOG.md         更新记录
 ```
 
