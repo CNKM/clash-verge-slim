@@ -24,6 +24,14 @@ If what you want is a connection tree, a script engine, rule chains, a theme sto
 
 If all you want is a proxy that stays out of the way: come on in.
 
+### Windows only. Don't ask about cross-platform.
+
+Windows native, full stop: Win32 + Direct3D 11 + Direct2D 1.1 + DirectWrite + DirectComposition, written for Windows 10/11 x64 and nothing else.
+
+Cross-platform? Screw that. One platform, one native codebase. If the day ever comes that I need this on Linux, I'll write a native Linux build — instead of dragging the same web shell onto three systems and watching it stutter on each.
+
+Only with AI can you be this cocky.
+
 ## What's in / What's not
 
 | In | Not in |
@@ -33,6 +41,7 @@ If all you want is a proxy that stays out of the way: come on in.
 | Settings: system proxy, TUN, port, autostart, language, core & GeoIP updates | Connections page, Rules page, Logs page |
 | Status bar: core state, mode, current profile / node, live speed, indicator dots | WebDAV, cloud sync, themes, plugins |
 | Tray icon that changes color with state, one-click system proxy / TUN | UWP loopback, Tailscale, global hotkeys |
+| Windows 10/11 x64 native (Win32 + D3D11 + D2D + DirectWrite) | Cross-platform, Linux / macOS builds |
 
 Other clients ship feature conferences. We ship a proxy switch.
 
@@ -242,6 +251,7 @@ See [CHANGELOG.md](CHANGELOG.md).
 - Turning TUN off may take 20–30 seconds to take effect (the background task queue may block meanwhile; to be improved)
 - With TUN on, an unreachable selected node means no network (all traffic goes through the proxy) — that's a subscription / node problem
 - Not included: WebView / Tauri / React, scripts, merge, Connections page, Rules page, Logs page, WebDAV, themes, UWP loopback, Tailscale, global hotkeys — not forgotten, just not wanted
+- Windows 10/11 x64 only: no cross-platform build; if Linux ever happens, it gets its own native Linux build
 - App self-update requires the Release asset to be named `clash-verge-slim-v<X.Y.Z>-win64.zip` (no Release or mismatched name: check fails silently, no badge / update fails)
 
 ## Credits

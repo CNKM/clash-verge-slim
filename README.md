@@ -24,6 +24,14 @@
 
 如果你只是想要一个不挡路的代理：进来坐。
 
+### 只做 Windows，别问跨平台
+
+Windows 原生，就这一句：Win32 + Direct3D 11 + Direct2D 1.1 + DirectWrite + DirectComposition，只给 Windows 10/11 x64 写。
+
+什么狗屁跨平台，老子就是一个平台写一个。真到了非在 Linux 上用不可的那天，我会再写一个原生的 Linux 版——而不是把同一坨网页壳搬到三个系统上各卡一遍。
+
+当然，有 AI 才敢这么狂。
+
 ## 有什么 / 没有什么
 
 | 有 | 没有 |
@@ -33,6 +41,7 @@
 | 设置页：系统代理、TUN、端口、自启、语言、内核与 GeoIP 更新 | 连接页、规则页、日志页 |
 | 底部状态栏：核心状态、模式、当前订阅 / 节点、实时速率、指示灯 | WebDAV、云同步、主题、插件 |
 | 托盘图标随状态变色、系统代理 / TUN 一键开关 | UWP loopback、Tailscale、全局热键 |
+| Windows 10/11 x64 原生（Win32 + D3D11 + D2D + DirectWrite） | 跨平台、Linux / macOS 版 |
 
 别的客户端在开功能发布会，我们只开代理开关。
 
@@ -242,6 +251,7 @@ Clash Verge Slim <version> · 基于 clash-verge-rev 的非官方衍生 · GPL-3
 - 关闭 TUN 可能需要 20–30 秒生效（期间后台任务队列可能被阻塞，待优化）
 - 开启 TUN 后若所选节点不可达会断网（流量全部走代理），属订阅 / 节点问题
 - 不包含：WebView / Tauri / React、脚本、合并、连接页、规则页、日志页、WebDAV、主题、UWP loopback、Tailscale、全局热键——不是漏了，是不做
+- 只有 Windows 10/11 x64：没有跨平台版；哪天真要 Linux，会另写一个原生 Linux 版
 - 程序自更新要求 Release 资产命名为 `clash-verge-slim-v<X.Y.Z>-win64.zip`（仓库无 Release 或资产名不符时：检查静默失败、不显示徽章 / 更新失败）
 
 ## 致谢
