@@ -1,5 +1,9 @@
 # 更新记录
 
+## 未发布（开发中）
+
+- **README 双语重写**：`README.md` 改为开篇「为什么做这个」的新结构（立场：现有客户端太庞大、启动慢、响应慢、功能堆在一处；只要代理、要快；激进幽默行文），新增英文镜像 `README.en.md`（顶部 `简体中文 | English` 互链，英文版用 `docs/screenshots/en` 截图）；按 home README 第九节去掉写死的版本号（产物名改 `clash-verge-slim-v<version>-win64.zip`，关于区示例用 `<version>`）；`check_readme_links.py` 扩为同时校验两份 README 的相对链接 / 图片与章节层级对应。
+
 ## 2026-12-26 上午（续）· 关于区多行 + 超链接 + 代码整理
 
 - **设置页「关于」改多行**：此前单行 `settings.about_line` 被省略号截断，引用资源看不到。现为：版本与衍生声明 → 作者 `PeerLessSoul` → 源码链接 → 引用资源（clash-verge-rev / mihomo / meta-rules-dat / yaml-cpp 0.8.0 + nlohmann/json 3.12.0，各带 GitHub 链接与许可）。链接为强调色 + 下划线，悬停高亮并显示手型光标，点击 `ShellExecuteW` 打开默认浏览器；卡片高度按内容实测（`DrawAboutBlock` 量高 / 绘制两用，表驱动 `kAboutRefs`）。

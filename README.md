@@ -1,10 +1,40 @@
 # Clash Verge Slim
 
-Windows 原生 C++ 编写的精简版 Clash Verge 客户端：**无 WebView、无第三方 UI 框架**，界面全部由 Win32 + Direct3D 11 + Direct2D 1.1 + DirectWrite + DirectComposition 自绘；代理 / TUN 内核复用 mihomo（`verge-mihomo.exe`），TUN 由自写的 Windows 服务 `verge-svc.exe` 负责。只保留 **代理 / 订阅 / 设置** 三页 + 底部状态栏。
+**简体中文** | [English](README.en.md)
+
+> 别的客户端在开功能发布会。我们只修一条路：能上外网，马上，别废话。
 
 > **非官方衍生**：基于 [clash-verge-rev](https://github.com/clash-verge-rev/clash-verge-rev)（GPL-3.0-only）的产品思路与界面信息架构重写，与上游作者、mihomo 项目及其维护者没有任何关联、合作或背书关系。
 >
 > 作者：**PeerLessSoul** · 仓库：<https://github.com/CNKM/clash-verge-slim> · 发布页：<https://github.com/CNKM/clash-verge-slim/releases>
+
+## 为什么做这个
+
+因为受够了。
+
+现在的代理客户端一个比一个胖：WebView 塞进来了，前端框架塞进来了，脚本引擎、规则编辑器、连接监控、日志中心、主题、插件、WebDAV、云同步挨个往里塞。打开一个客户端像开机房——浏览器内核先热身，前端框架再加载，插件挨个报到；等界面终于肯露面，我泡面都吃完了。点一下卡一下，切个节点像在求它。明明只是想上个外网，却要先学会一套脚本语言、三张规则表和一百个我永远不会点的开关。
+
+我要的东西从头到尾只有一样：**一个代理**。
+
+导入订阅、选个节点、开系统代理或 TUN、走人。就这么简单。要快。
+
+所以我用原生 C++ 从零写了这个：Win32 + Direct3D 11 + Direct2D 1.1 + DirectWrite + DirectComposition 直接画界面——**没有 WebView，没有浏览器内核，没有 Node，没有第三方 UI 框架**。主程序约 1.4 MB（release 构建；内核是 mihomo 官方二进制，约 64 MB，那不是我们写的代码）。三页：**代理 / 订阅 / 设置**，外加一条状态栏。没了。
+
+如果你想要的是连接树、脚本引擎、规则链、主题商店和插件市场——出门右转，别的客户端很适合你，还附赠一百个开关等你慢慢研究。
+
+如果你只是想要一个不挡路的代理：进来坐。
+
+## 有什么 / 没有什么
+
+| 有 | 没有 |
+| --- | --- |
+| 代理页：分组、选节点、搜索、测速 | WebView / Tauri / Electron / React |
+| 订阅页：URL / 本地 YAML 导入、自动更新、编辑 | 脚本、合并、覆写规则链 |
+| 设置页：系统代理、TUN、端口、自启、语言、内核与 GeoIP 更新 | 连接页、规则页、日志页 |
+| 底部状态栏：核心状态、模式、当前订阅 / 节点、实时速率、指示灯 | WebDAV、云同步、主题、插件 |
+| 托盘图标随状态变色、系统代理 / TUN 一键开关 | UWP loopback、Tailscale、全局热键 |
+
+别的客户端在开功能发布会，我们只开代理开关。
 
 ![Clash Verge Slim 主界面：代理页](docs/screenshots/main.png)
 
@@ -82,7 +112,7 @@ Windows 原生 C++ 编写的精简版 Clash Verge 客户端：**无 WebView、�
 
 ## 下载与运行
 
-1. 到 [Releases](https://github.com/CNKM/clash-verge-slim/releases) 下载 `clash-verge-slim-v0.1.0-win64.zip`，解压到任意目录（确保 `ClashVergeSlim.exe`、`verge-mihomo.exe`、`verge-svc.exe` 在同一目录，`data\` 随之保留）。
+1. 到 [Releases](https://github.com/CNKM/clash-verge-slim/releases) 下载 `clash-verge-slim-v<version>-win64.zip`（`<version>` 取自 `res\app.rc` 的 ProductVersion），解压到任意目录（确保 `ClashVergeSlim.exe`、`verge-mihomo.exe`、`verge-svc.exe` 在同一目录，`data\` 随之保留）。
 2. 运行 `ClashVergeSlim.exe`（可加 `--silent` 只驻留托盘）。
 3. 「订阅」页导入订阅（URL 或本地 YAML），等待拉取并设为当前。
 4. 「代理」页选节点、测速；底部状态栏可切换模式。
@@ -164,10 +194,10 @@ CHANGELOG.md         更新记录
 
 ## 关于（设置 → 关于）与引用资源
 
-设置 → 其他 →「关于」为多行显示（链接为强调色 + 下划线，悬停高亮并显示手型光标，点击用默认浏览器打开）：
+设置 → 其他 →「关于」为多行显示（链接为强调色 + 下划线，悬停高亮并显示手型光标，点击用默认浏览器打开；`<version>` 为当前构建版本，取自 `res\app.rc`）：
 
 ```
-Clash Verge Slim 0.1.0 · 基于 clash-verge-rev 的非官方衍生 · GPL-3.0-only
+Clash Verge Slim <version> · 基于 clash-verge-rev 的非官方衍生 · GPL-3.0-only
 作者：PeerLessSoul
 源码：https://github.com/CNKM/clash-verge-slim
 引用资源（点击链接打开对应仓库）
@@ -207,11 +237,11 @@ Clash Verge Slim 0.1.0 · 基于 clash-verge-rev 的非官方衍生 · GPL-3.0-o
 
 见 [CHANGELOG.md](CHANGELOG.md)。
 
-## 已知限制
+## 已知限制（丑话说在前）
 
 - 关闭 TUN 可能需要 20–30 秒生效（期间后台任务队列可能被阻塞，待优化）
 - 开启 TUN 后若所选节点不可达会断网（流量全部走代理），属订阅 / 节点问题
-- 不包含：WebView / Tauri / React、脚本、合并、连接页、规则页、日志页、WebDAV、主题、UWP loopback、Tailscale、全局热键
+- 不包含：WebView / Tauri / React、脚本、合并、连接页、规则页、日志页、WebDAV、主题、UWP loopback、Tailscale、全局热键——不是漏了，是不做
 - 程序自更新要求 Release 资产命名为 `clash-verge-slim-v<X.Y.Z>-win64.zip`（仓库无 Release 或资产名不符时：检查静默失败、不显示徽章 / 更新失败）
 
 ## 致谢
