@@ -4,10 +4,6 @@
 
 > 别的客户端在开功能发布会。我们只修一条路：能上外网，马上，别废话。
 
-> **非官方衍生**：基于 [clash-verge-rev](https://github.com/clash-verge-rev/clash-verge-rev)（GPL-3.0-only）的产品思路与界面信息架构重写，与上游作者、mihomo 项目及其维护者没有任何关联、合作或背书关系。
->
-> 作者：**PeerLessSoul** · 仓库：<https://github.com/CNKM/clash-verge-slim> · 发布页：<https://github.com/CNKM/clash-verge-slim/releases>
-
 ## 为什么做这个
 
 因为受够了。
@@ -239,8 +235,11 @@ Clash Verge Slim <version> · 基于 clash-verge-rev 的非官方衍生 · GPL-3
 ## 许可
 
 - 本项目：**GPL-3.0-only**，见 [`LICENSE`](LICENSE)
-- 非官方衍生：与 clash-verge-rev 作者、mihomo 项目及其维护者无关联
 - 完整第三方组件与来源说明见 [`NOTICE`](NOTICE)
+
+> **非官方衍生**：基于 [clash-verge-rev](https://github.com/clash-verge-rev/clash-verge-rev)（GPL-3.0-only）的产品思路与界面信息架构重写，与上游作者、mihomo 项目及其维护者没有任何关联、合作或背书关系。
+>
+> 作者：**PeerLessSoul** · 仓库：<https://github.com/CNKM/clash-verge-slim> · 发布页：<https://github.com/CNKM/clash-verge-slim/releases>
 
 ## 更新记录
 

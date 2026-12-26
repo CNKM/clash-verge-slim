@@ -2,7 +2,7 @@
 
 ## 未发布（开发中）
 
-- **README 双语重写**：`README.md` 改为开篇「为什么做这个」的新结构（立场：现有客户端太庞大、启动慢、响应慢、功能堆在一处；只要代理、要快；激进幽默行文），新增英文镜像 `README.en.md`（顶部 `简体中文 | English` 互链，英文版用 `docs/screenshots/en` 截图）；按 home README 第九节去掉写死的版本号（产物名改 `clash-verge-slim-v<version>-win64.zip`，关于区示例用 `<version>`）；`check_readme_links.py` 扩为同时校验两份 README 的相对链接 / 图片与章节层级对应；新增「只做 Windows，别问跨平台」小节（Windows 10/11 x64 原生，一个平台一个原生实现，要 Linux 就另写原生 Linux 版），对照表与已知限制同步补行。
+- **README 双语重写**：`README.md` 改为开篇「为什么做这个」的新结构（立场：现有客户端太庞大、启动慢、响应慢、功能堆在一处；只要代理、要快；激进幽默行文），新增英文镜像 `README.en.md`（顶部 `简体中文 | English` 互链，英文版用 `docs/screenshots/en` 截图）；按 home README 第九节去掉写死的版本号（产物名改 `clash-verge-slim-v<version>-win64.zip`，关于区示例用 `<version>`）；`check_readme_links.py` 扩为同时校验两份 README 的相对链接 / 图片与章节层级对应；新增「只做 Windows，别问跨平台」小节（Windows 10/11 x64 原生，一个平台一个原生实现，要 Linux 就另写原生 Linux 版），对照表与已知限制同步补行；非官方衍生声明与作者 / 仓库 / 发布页从开头移到「许可」节（开头直接进入「为什么做这个」）。
 
 ## 2026-12-26 上午（续）· 关于区多行 + 超链接 + 代码整理
 

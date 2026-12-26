@@ -4,10 +4,6 @@
 
 > Other clients are shipping feature conferences. We fixed exactly one path: get online, now, no nonsense.
 
-> **Unofficial derivative**: a rewrite built on the product idea and UI information architecture of [clash-verge-rev](https://github.com/clash-verge-rev/clash-verge-rev) (GPL-3.0-only). Not affiliated with, endorsed by, or connected to the upstream authors, the mihomo project or its maintainers in any way.
->
-> Author: **PeerLessSoul** · Repo: <https://github.com/CNKM/clash-verge-slim> · Releases: <https://github.com/CNKM/clash-verge-slim/releases>
-
 ## Why this exists
 
 Because I got fed up.
@@ -239,8 +235,11 @@ Project home: **<https://github.com/CNKM/clash-verge-slim>** (source, issues, re
 ## License
 
 - This project: **GPL-3.0-only**, see [`LICENSE`](LICENSE)
-- Unofficial derivative: not affiliated with the clash-verge-rev authors, the mihomo project or its maintainers
 - Full third-party components and sources: [`NOTICE`](NOTICE)
+
+> **Unofficial derivative**: a rewrite built on the product idea and UI information architecture of [clash-verge-rev](https://github.com/clash-verge-rev/clash-verge-rev) (GPL-3.0-only). Not affiliated with, endorsed by, or connected to the upstream authors, the mihomo project or its maintainers in any way.
+>
+> Author: **PeerLessSoul** · Repo: <https://github.com/CNKM/clash-verge-slim> · Releases: <https://github.com/CNKM/clash-verge-slim/releases>
 
 ## Changelog
 
