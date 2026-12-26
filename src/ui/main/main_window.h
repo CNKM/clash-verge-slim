@@ -97,7 +97,8 @@ class MainWindow {
   RectF btnMin_, btnClose_;
   RectF sidebar_;
   RectF nav_[3];
-  RectF appBadge_;          // 侧栏版本徽章（有新版本 / 已是最新）
+  RectF appBadge_;          // 侧栏底部版本号行（有新版本时版本号前带红点，可点升级）
+  int appUpdateState_ = 0;  // 程序自更新状态（绘制时刷新，供悬停命中判断）
   bool appUpdConfirm_ = false;
   RectF appUpdOk_, appUpdCancel_;
   RectF content_;

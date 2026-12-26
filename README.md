@@ -88,12 +88,12 @@ Windows 原生，就这一句：Win32 + Direct3D 11 + Direct2D 1.1 + DirectWrite
 - 首次启动若数据目录缺少 GeoIP 数据：从程序目录 `data\` 或本机 Clash Verge（Rev）数据目录复制，避免 mihomo 首次启动自行去 GitHub 下载卡住
 - 内核更新、GeoIP 数据更新、程序自身更新共用同一套实现：`FetchLatestRelease` 查 `releases/latest`（先走内核混合端口代理，失败回退直连）+ 各目标资产选择器；`DownloadReleaseAsset` 8 连接 Range 并行下载（文件小于 4 MB 或并行失败时回退单连接流式）
 
-### 版本徽章与自动更新
-- 启动约 9 秒后**后台线程**检查 GitHub Releases（`CNKM/clash-verge-slim` 的 latest），不影响界面操作；检查失败静默、不显示徽章
-- 侧栏左下角版本号上方显示**版本徽章**：`有新版本 vX.Y.Z`（高亮）→ 点击弹确认框「发现新版本 vX.Y.Z，是否现在下载并更新？」→「下载并更新」→ `下载中 N%` → `重启并更新` → 点击后 `正在更新…`
-- 下载：发布包 `clash-verge-slim-v<X.Y.Z>-win64.zip` 落到 `<数据目录>\app-update\`，8 线程 Range 并行、显示进度；失败显示 `更新失败`，点击可重试
+### 版本号与自动更新
+- 启动约 9 秒后**后台线程**检查 GitHub Releases（`CNKM/clash-verge-slim` 的 latest），不影响界面操作；检查失败静默
+- 侧栏左下角**版本号水平居中**显示（如 `v0.1.2`）：已是最新时只有版本号、不可点；有新版本时版本号前出现**小红点**，整行可点 → 确认框「发现新版本 vX.Y.Z，是否现在下载并更新？」→「下载并更新」→ 下载中显示 `v0.1.2 35%`（前有红点）→ 下载完成显示红点 + 版本号，点击立即重启并更新（`正在更新…`）；更新失败同样显示红点 + 版本号，点击重试下载
+- 下载：发布包 `clash-verge-slim-v<X.Y.Z>-win64.zip` 落到 `<数据目录>\app-update\`，8 线程 Range 并行、显示进度
 - 安装：解压到 `<数据目录>\app-update\extract-<版本>` 并校验 `ClashVergeSlim.exe` → 程序退出 → 临时 PowerShell 脚本等待进程退出后把发布包**全量覆盖程序目录**（`ClashVergeSlim.exe`、`verge-svc.exe`、`verge-mihomo.exe`、`data\language`、`data\geo` 等）→ 重新启动程序
-- **不动** `%APPDATA%\ClashVergeSlim` 里的订阅与设置；`已是最新` 徽章点击打开 Release 页面
+- **不动** `%APPDATA%\ClashVergeSlim` 里的订阅与设置
 
 ### 界面语言（简体中文 / English）
 - 设置 → 其他 → **语言**：`简体中文 | English`，切换**立即生效**并写入 `settings.yaml` 的 `language`

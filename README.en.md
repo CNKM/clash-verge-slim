@@ -88,12 +88,12 @@ Other clients ship feature conferences. We ship a proxy switch.
 - If GeoIP data is missing on first launch: copied from `<app dir>\data` or the local Clash Verge (Rev) data directory, so mihomo doesn't hang trying to download it from GitHub on first start
 - Core updates, GeoIP updates and app self-update share one implementation: `FetchLatestRelease` queries `releases/latest` (through the core's mixed port first, falling back to direct) plus per-target asset selectors; `DownloadReleaseAsset` downloads with 8 Range connections in parallel (falls back to a single streaming connection for files under 4 MB or when parallel fails)
 
-### Version badge & self-update
-- About 9 seconds after start a **background thread** checks GitHub Releases (latest of `CNKM/clash-verge-slim`), without blocking the UI; failures are silent and show no badge
-- A **version badge** appears above the version number at the bottom-left of the sidebar: `Update vX.Y.Z` (highlighted) → click opens a confirmation "Version vX.Y.Z is available. Download and update now?" → "Download & update" → `Downloading N%` → `Restart & update` → `Updating…`
-- Download: release package `clash-verge-slim-v<X.Y.Z>-win64.zip` goes to `<data dir>\app-update\`, 8-thread Range parallel with progress; on failure shows `Update failed`, click to retry
+### Version label & self-update
+- About 9 seconds after start a **background thread** checks GitHub Releases (latest of `CNKM/clash-verge-slim`), without blocking the UI; failures are silent
+- The version label is **centered** at the bottom-left of the sidebar (e.g. `v0.1.2`): when up to date it is just the version and not clickable; when an update is available a **small red dot** appears before it and the whole line is clickable → confirmation "Version vX.Y.Z is available. Download and update now?" → "Download & update" → while downloading it reads `v0.1.2 35%` (with the dot) → once downloaded the dot + version come back and a click restarts and updates immediately (`Updating…`); a failed update also shows dot + version, click to retry the download
+- Download: release package `clash-verge-slim-v<X.Y.Z>-win64.zip` goes to `<data dir>\app-update\`, 8-thread Range parallel with progress
 - Install: extracted to `<data dir>\app-update\extract-<version>` with `ClashVergeSlim.exe` verified → app exits → a temporary PowerShell script waits for the process to exit and **overwrites the app directory in full** with the package (`ClashVergeSlim.exe`, `verge-svc.exe`, `verge-mihomo.exe`, `data\language`, `data\geo`, ...) → relaunches the app
-- **Never touches** your profiles and settings in `%APPDATA%\ClashVergeSlim`; clicking the `Up to date` badge opens the Release page
+- **Never touches** your profiles and settings in `%APPDATA%\ClashVergeSlim`
 
 ### UI language (简体中文 / English)
 - Settings → Other → **Language**: `简体中文 | English`, switches **instantly** and is written to `language` in `settings.yaml`
@@ -236,7 +236,7 @@ See [CHANGELOG.md](CHANGELOG.md).
 - With TUN on, an unreachable selected node means no network (all traffic goes through the proxy) — that's a subscription / node problem
 - Not included: WebView / Tauri / React, scripts, merge, Connections page, Rules page, Logs page, WebDAV, themes, UWP loopback, Tailscale, global hotkeys — not forgotten, just not wanted
 - Windows 10/11 x64 only: no cross-platform build; if Linux ever happens, it gets its own native Linux build
-- App self-update requires the Release asset to be named `clash-verge-slim-v<X.Y.Z>-win64.zip` (no Release or mismatched name: check fails silently, no badge / update fails)
+- App self-update requires the Release asset to be named `clash-verge-slim-v<X.Y.Z>-win64.zip` (no Release or mismatched name: check fails silently, no red dot / update fails)
 
 ## Credits
 

@@ -292,7 +292,7 @@ class SettingsPage : public Page {
     // ---- 其他 ----
     {
       // 关于块按内容实际高度测量（多行），卡片高度随之增长
-      const float aboutH = DrawAboutBlock(nullptr, env.x + 130.0f, 0.0f, cw - 150.0f, s, px11, nullptr, 0);
+      const float aboutH = DrawAboutBlock(nullptr, env.x + 180.0f, 0.0f, cw - 200.0f, s, px11, nullptr, 0);
       const float h = 228.0f + aboutH + 14.0f;
       DrawCard(d, env.x, y, cw, h);
       d.Text(i18n::T("settings.sec_other"), env.x + 20.0f, y + 10.0f, 120.0f, 22.0f, W(theme::MUTED), px11, 600, 0, 2);
@@ -309,8 +309,8 @@ class SettingsPage : public Page {
       }
       d.DrawLine(env.x + 20.0f, ry + 42.0f, env.x + cw - 20.0f, ry + 42.0f, W(theme::BORDER), 1.0f);
       ry += 48.0f;
-      d.Text(i18n::T("settings.data_dir"), env.x + 20.0f, ry, 125.0f, 32.0f, W(theme::TEXT), px13, 400, 0, 2);
-      const float ddX = env.x + 150.0f;
+      d.Text(i18n::T("settings.data_dir"), env.x + 20.0f, ry, 150.0f, 32.0f, W(theme::TEXT), px13, 400, 0, 2);
+      const float ddX = env.x + 180.0f;
       const float ddW = std::max(80.0f, (env.x + cw - 20.0f - 72.0f - 12.0f) - ddX);
       if (ElideMiddle(s.data_dir, ddW, px10, 400) != s.data_dir) tips_.push_back({ ddX, ry, ddW, 32.0f, s.data_dir });
       d.Text(ElideMiddle(s.data_dir, ddW, px10, 400), ddX, ry, ddW, 32.0f, W(theme::MUTED), px10, 400, 0, 2);
@@ -320,7 +320,7 @@ class SettingsPage : public Page {
       ry += 48.0f;
       // 核心版本 + 检查更新 / 下载 / 安装（文字与按钮随内核更新状态切换）
       {
-        d.Text(i18n::T("settings.core_version"), env.x + 20.0f, ry, 110.0f, 30.0f, W(theme::TEXT), px13, 400, 0, 2);
+        d.Text(i18n::T("settings.core_version"), env.x + 20.0f, ry, 150.0f, 30.0f, W(theme::TEXT), px13, 400, 0, 2);
         auto mb = [](long long b) {
           wchar_t buf[32] = { 0 };
           swprintf_s(buf, L"%.1f MB", static_cast<double>(b) / (1024.0 * 1024.0));
@@ -407,16 +407,16 @@ class SettingsPage : public Page {
         }
         btnW = std::max(btnW, FitButtonW(d, btn, btnKind == 0 ? 600 : 400, 0.0f));
         const RectF verBtn{ env.x + cw - 20.0f - btnW, ry + 1.0f, btnW, 28.0f };
-        const float verTxW = std::max(80.0f, verBtn.x - (env.x + 130.0f) - 10.0f);
-        if (ElideRight(line, verTxW, px11, 400) != line) tips_.push_back({ env.x + 130.0f, ry, verTxW, 30.0f, line });
-        d.Text(ElideRight(line, verTxW, px11, 400), env.x + 130.0f, ry, verTxW, 30.0f, col, px11, 400, 0, 2);
+        const float verTxW = std::max(80.0f, verBtn.x - (env.x + 180.0f) - 10.0f);
+        if (ElideRight(line, verTxW, px11, 400) != line) tips_.push_back({ env.x + 180.0f, ry, verTxW, 30.0f, line });
+        d.Text(ElideRight(line, verTxW, px11, 400), env.x + 180.0f, ry, verTxW, 30.0f, col, px11, 400, 0, 2);
         DrawButton(d, verBtn, btn, btnKind, btnId != 0 && hover_ == btnId, btnDisabled);
         if (btnId != 0) hits_.push_back({ verBtn, btnId });
       }
       ry += 48.0f;
       // GeoIP 数据（Country.mmdb / geoip.dat / geosite.dat）+ 检查更新 / 更新（来源 MetaCubeX/meta-rules-dat）
       {
-        d.Text(i18n::T("settings.geoip"), env.x + 20.0f, ry, 110.0f, 30.0f, W(theme::TEXT), px13, 400, 0, 2);
+        d.Text(i18n::T("settings.geoip"), env.x + 20.0f, ry, 150.0f, 30.0f, W(theme::TEXT), px13, 400, 0, 2);
         auto mb = [](long long b) {
           wchar_t buf[32] = { 0 };
           swprintf_s(buf, L"%.1f MB", static_cast<double>(b) / (1024.0 * 1024.0));
@@ -467,15 +467,15 @@ class SettingsPage : public Page {
         }
         btnW = std::max(btnW, FitButtonW(d, btn, btnKind == 0 ? 600 : 400, 0.0f));
         const RectF geoBtn{ env.x + cw - 20.0f - btnW, ry + 1.0f, btnW, 28.0f };
-        const float geoW = std::max(80.0f, geoBtn.x - (env.x + 130.0f) - 10.0f);
-        if (ElideRight(line, geoW, px11, 400) != line) tips_.push_back({ env.x + 130.0f, ry, geoW, 30.0f, line });
-        d.Text(ElideRight(line, geoW, px11, 400), env.x + 130.0f, ry, geoW, 30.0f, col, px11, 400, 0, 2);
+        const float geoW = std::max(80.0f, geoBtn.x - (env.x + 180.0f) - 10.0f);
+        if (ElideRight(line, geoW, px11, 400) != line) tips_.push_back({ env.x + 180.0f, ry, geoW, 30.0f, line });
+        d.Text(ElideRight(line, geoW, px11, 400), env.x + 180.0f, ry, geoW, 30.0f, col, px11, 400, 0, 2);
         DrawButton(d, geoBtn, btn, btnKind, btnId != 0 && hover_ == btnId, btnDisabled);
         if (btnId != 0) hits_.push_back({ geoBtn, btnId });
       }
       ry += 48.0f;
-      d.Text(i18n::T("settings.about"), env.x + 20.0f, ry, 120.0f, 26.0f, W(theme::TEXT), px13, 400, 0, 2);
-      DrawAboutBlock(&d, env.x + 130.0f, ry, cw - 150.0f, s, px11, &hits_, hover_);
+      d.Text(i18n::T("settings.about"), env.x + 20.0f, ry, 150.0f, 26.0f, W(theme::TEXT), px13, 400, 0, 2);
+      DrawAboutBlock(&d, env.x + 180.0f, ry, cw - 200.0f, s, px11, &hits_, hover_);
       y += h + 12.0f;
     }
 

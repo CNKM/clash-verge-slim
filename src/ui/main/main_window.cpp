@@ -259,7 +259,7 @@ void MainWindow::ComputeLayout() {
     nav_[i] = RectF{ navX, navY, navW, kNavItemH };
     navY += kNavItemH + 6.0f;
   }
-  appBadge_ = RectF{ sidebar_.x + 12.0f, sidebar_.y + sidebar_.h - 60.0f, sidebar_.w - 24.0f, 22.0f };
+  appBadge_ = RectF{ sidebar_.x + 4.0f, sidebar_.y + sidebar_.h - 30.0f, sidebar_.w - 8.0f, 24.0f };  // 版本号行（有新版本时可点）
   const float statusY = h_ - 1.0f - kStatusH;
   statusBar_ = RectF{ 1.0f, statusY, w_ - 2.0f, kStatusH };
   const float contentX = sidebar_.x + sidebar_.w;
@@ -365,39 +365,33 @@ void MainWindow::DrawSidebar(Draw& d) {
            2);
   }
   const AppSnapshot snap = AppController::Instance().Snapshot();
-  // 版本徽章：启动后台线程检查 GitHub Releases（有新版本 / 已是最新 / 下载中 / 重启并更新 / 更新失败）
-  if (snap.app_update_state >= 2 && snap.app_update_state != 6) {
-    std::wstring label;
-    WinColor fg = W(theme::MUTED);
-    WinColor bg = Rgb(0x1B2434);
-    if (snap.app_update_state == 3) {
-      label = i18n::TF("sidebar.update_available", { snap.app_latest_version });
-      fg = W(theme::ACCENT);
-      bg = Rgb(0x1E2C47);
-    } else if (snap.app_update_state == 4) {
+  appUpdateState_ = snap.app_update_state;
+  // 侧栏底部：版本号（水平居中）
+  // 有新版本 / 下载中 / 已下载待重启 / 更新失败：版本号前加小红点，整行可点（升级 / 重启 / 重试）
+  const float sbBottom = sidebar_.y + sidebar_.h;
+  const int pxV = d.Px(10);
+  {
+    const int st = snap.app_update_state;
+    const bool dot = (st == 3 || st == 4 || st == 5 || st == 7);
+    std::wstring vtext = L"v" + snap.app_version;
+    if (st == 4) {
       const int pct = static_cast<int>(snap.app_update_progress * 100.0f + 0.5f);
-      label = i18n::TF("sidebar.downloading", { std::to_wstring(pct) });
-      fg = W(theme::ACCENT);
-      bg = Rgb(0x1E2C47);
-    } else if (snap.app_update_state == 5) {
-      label = i18n::T("sidebar.restart_update");
-      fg = W(theme::GREEN);
-      bg = Rgb(0x14351F);
-    } else if (snap.app_update_state == 7) {
-      label = i18n::T("sidebar.update_failed");
-      fg = W(theme::RED);
-      bg = Rgb(0x3A1E24);
-    } else {
-      label = i18n::T("sidebar.latest");
+      vtext += L" " + std::to_wstring(pct) + L"%";
     }
-    if (hot_ == kHotAppUpdate) bg = Rgb(0x2A3A57);
-    d.FillRound(appBadge_.x, appBadge_.y, appBadge_.w, appBadge_.h, 6.0f, bg);
-    const bool bold = snap.app_update_state == 3 || snap.app_update_state == 5;
-    label = ElideRight(label, appBadge_.w - 10.0f, d.Px(10), bold ? 600 : 400);
-    d.Text(label, appBadge_.x + 5.0f, appBadge_.y, appBadge_.w - 10.0f, appBadge_.h, fg, d.Px(10), bold ? 600 : 400, 2, 2);
+    const int vWeight = dot ? 600 : 400;
+    const float tw = MeasureText(vtext, pxV, vWeight);
+    const float dotD = 6.0f, dotGap = 5.0f;
+    const float groupW = (dot ? dotD + dotGap : 0.0f) + tw;
+    float gx = sidebar_.x + (sidebar_.w - groupW) * 0.5f;
+    const float vrowY = sbBottom - 28.0f, vrowH = 18.0f;
+    if (dot) {
+      d.FillCircle(gx + dotD * 0.5f, vrowY + vrowH * 0.5f, dotD * 0.5f, W(theme::RED));
+      gx += dotD + dotGap;
+    }
+    WinColor vcol = dot ? W(theme::TEXT) : W(theme::DIM);
+    if (dot && hot_ == kHotAppUpdate) vcol = W(theme::ACCENT);
+    d.Text(vtext, gx, vrowY, tw + 2.0f, vrowH, vcol, pxV, vWeight, 0, 2);
   }
-  d.Text(L"v" + snap.app_version, sidebar_.x + 18.0f, sidebar_.y + sidebar_.h - 28.0f, sidebar_.w - 36.0f, 18.0f,
-         W(theme::DIM), d.Px(10), 400, 0, 2);
 }
 
 void MainWindow::DrawContent(Draw& d) {
@@ -951,7 +945,9 @@ LRESULT MainWindow::HandleMessage(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         for (int i = 0; i < static_cast<int>(PageId::Count); ++i) {
           if (PointIn(nav_[i], mouseX_, mouseY_)) hot = kHotNavBase + i;
         }
-        if (PointIn(appBadge_, mouseX_, mouseY_)) hot = kHotAppUpdate;
+        if (PointIn(appBadge_, mouseX_, mouseY_) &&
+            (appUpdateState_ == 3 || appUpdateState_ == 4 || appUpdateState_ == 5 || appUpdateState_ == 7))
+          hot = kHotAppUpdate;
       }
       if (hot != hot_) {
         hot_ = hot;
@@ -1039,8 +1035,6 @@ LRESULT MainWindow::HandleMessage(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
           AppController::Instance().InstallAppUpdate();  // 已下载：退出并替换重启
         } else if (s.app_update_state == 7) {
           AppController::Instance().DownloadAppUpdate(); // 失败：点击重试下载
-        } else if (s.app_update_state == 2 && !s.app_release_url.empty()) {
-          ShellExecuteW(nullptr, L"open", s.app_release_url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
         }
         return 0;
       }
