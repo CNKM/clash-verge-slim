@@ -1,9 +1,9 @@
-// Clash Verge Native — 内置节点过滤
+// Clash Verge Slim — 内置节点过滤
 #include "core/node_filter.h"
 
 #include "core/yaml_util.h"
 
-namespace cvn {
+namespace cvs {
 
 bool nodeMatchesRule(const FilterRule& rule, const std::wstring& name, const std::wstring& server) {
     if (rule.value.empty()) return false;
@@ -87,4 +87,4 @@ int applyNodeFilter(YAML::Node& config, const std::vector<FilterRule>& rules) {
     return static_cast<int>(removed.size());
 }
 
-}  // namespace cvn
+}  // namespace cvs

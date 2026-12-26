@@ -1,0 +1,31 @@
+# Clash Verge Slim · Git 忽略规则
+
+# ---- 构建产物 ----
+/build/
+/dist/
+*.old
+*.obj
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.log
+*.tmp
+
+# ---- 本地临时 ----
+/temp/
+/scratch/
+
+# ---- IDE / 编辑器 ----
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.sln
+*.vcxproj
+*.vcxproj.filters
+
+# ---- 第三方二进制与 GeoIP 数据（随 Release 提供，不进仓库）----
+/resources/bin/
+/resources/geo/

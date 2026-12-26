@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-namespace cvn {
+namespace cvs {
 
 struct ApiResult {
     bool ok = false;
@@ -96,4 +96,4 @@ private:
     std::wstring secret_;
 };
 
-}  // namespace cvn
+}  // namespace cvs

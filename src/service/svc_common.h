@@ -2,15 +2,15 @@
 #include <windows.h>
 #include <string>
 
-namespace cvnsvc {
+namespace cvssvc {
 
-inline constexpr wchar_t kPipeName[] = L"\\\\.\\pipe\\clash-verge-native-svc";
-inline constexpr wchar_t kServiceName[] = L"ClashVergeNativeSvc";
-inline constexpr wchar_t kServiceDisplayName[] = L"Clash Verge Native Service";
-inline constexpr wchar_t kRegistryKey[] = L"SOFTWARE\\ClashVergeNative";
+inline constexpr wchar_t kPipeName[] = L"\\\\.\\pipe\\clash-verge-slim-svc";
+inline constexpr wchar_t kServiceName[] = L"ClashVergeSlimSvc";
+inline constexpr wchar_t kServiceDisplayName[] = L"Clash Verge Slim Service";
+inline constexpr wchar_t kRegistryKey[] = L"SOFTWARE\\ClashVergeSlim";
 inline constexpr wchar_t kRegistryAllowedSid[] = L"AllowedUserSid";
 inline constexpr wchar_t kVersion[] = L"0.1.0";
-inline constexpr wchar_t kFallbackLogPath[] = L"C:\\ProgramData\\ClashVergeNative\\logs\\service.log";
+inline constexpr wchar_t kFallbackLogPath[] = L"C:\\ProgramData\\ClashVergeSlim\\logs\\service.log";
 
 std::string WideToUtf8(const std::wstring& w);
 std::wstring Utf8ToWide(const std::string& s);
@@ -27,4 +27,4 @@ bool FileExistsW(const std::wstring& p);
 bool DirExistsW(const std::wstring& p);
 bool EnsureDirW(const std::wstring& dir);
 
-}  // namespace cvnsvc
+}  // namespace cvssvc

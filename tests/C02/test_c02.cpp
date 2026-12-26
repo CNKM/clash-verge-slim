@@ -21,7 +21,7 @@
 #include "sysproxy.h"
 #include "autostart.h"
 
-using namespace cvn;
+using namespace cvs;
 
 namespace {
 
@@ -144,7 +144,7 @@ int wmain() {
     const int kDelayServerPort = 17898;
     const std::wstring kSecret = L"test-secret";
 
-    std::wstring sandbox = GetEnvW(L"CVN_APP_DIR", L"F:\\VAI\\home\\temp\\clash-verge-plan\\sandbox-C02");
+    std::wstring sandbox = GetEnvW(L"CVS_APP_DIR", L"F:\\VAI\\home\\temp\\clash-verge-plan\\sandbox-C02");
     std::wstring data_dir = sandbox + L"\\data";
     std::wstring logs_dir = data_dir + L"\\logs";
     std::wstring runtime_path = data_dir + L"\\runtime.yaml";
@@ -153,7 +153,7 @@ int wmain() {
     CreateDirectoryW(data_dir.c_str(), nullptr);
     CreateDirectoryW(logs_dir.c_str(), nullptr);
 
-    std::wstring core_path = GetEnvW(L"CVN_CORE_PATH", L"D:\\Program Files\\Clash Verge\\verge-mihomo.exe");
+    std::wstring core_path = GetEnvW(L"CVS_CORE_PATH", L"D:\\Program Files\\Clash Verge\\verge-mihomo.exe");
     if (GetFileAttributesW(core_path.c_str()) == INVALID_FILE_ATTRIBUTES) {
         std::cout << "[FAIL] core not found: " << W2U8(core_path) << "\n";
         WSACleanup();
@@ -370,8 +370,8 @@ int wmain() {
     }
 
     // ---- autostart (no registry mutation) ----
-    Check(AutoStart::BuildCommand(L"C:\\Program Files\\CVN\\app.exe") ==
-              L"\"C:\\Program Files\\CVN\\app.exe\" --silent",
+    Check(AutoStart::BuildCommand(L"C:\\Program Files\\CVS\\app.exe") ==
+              L"\"C:\\Program Files\\CVS\\app.exe\" --silent",
           "AutoStart::BuildCommand");
     bool autostart_now = AutoStart::IsEnabled();
     Check(true, "AutoStart::IsEnabled callable");

@@ -1,4 +1,4 @@
-// Clash Verge Native · 页面共享绘制助手（U01）
+// Clash Verge Slim · 页面共享绘制助手（U01）
 #pragma once
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -14,7 +14,7 @@
 #include "ui/pages/pages.h"
 #include "ui/widgets/ui_widgets.h"
 
-namespace cvn::ui {
+namespace cvs::ui {
 
 struct Hit {
   RectF r;
@@ -82,4 +82,4 @@ std::unique_ptr<Page> CreateProxiesPage(PageCallbacks cb);
 std::unique_ptr<Page> CreateProfilesPage(PageCallbacks cb);
 std::unique_ptr<Page> CreateSettingsPage(PageCallbacks cb);
 
-}  // namespace cvn::ui
+}  // namespace cvs::ui

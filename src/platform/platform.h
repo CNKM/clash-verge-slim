@@ -1,4 +1,4 @@
-// Clash Verge Native · platform layer（路径 / 数据目录 / 几何持久化 / 单实例 / 权限查询）
+// Clash Verge Slim · platform layer（路径 / 数据目录 / 几何持久化 / 单实例 / 权限查询）
 #pragma once
 
 #ifndef WIN32_LEAN_AND_MEAN
@@ -8,12 +8,12 @@
 
 #include <string>
 
-namespace cvn::platform {
+namespace cvs::platform {
 
 // 运行 exe 所在目录（无尾随反斜杠，盘符根除外）。
 std::wstring exe_dir();
 
-// 数据目录：环境变量 CVN_APP_DIR 优先；否则 exe 同级 data\ 子目录（便携布局）。
+// 数据目录：环境变量 CVS_APP_DIR 优先；否则 exe 同级 data\ 子目录（便携布局）。
 std::wstring app_dir();
 
 std::wstring join_path(const std::wstring& a, const std::wstring& b);
@@ -37,7 +37,7 @@ bool save_geometry(const std::wstring& ini_path, const WindowGeometry& g);
 bool geometry_visible(const WindowGeometry& g);
 
 // 单实例：命名 Mutex，第二实例 acquire() 返回 false。
-inline constexpr wchar_t kSingleInstanceName[] = L"Local\\ClashVergeNative_SingleInstance";
+inline constexpr wchar_t kSingleInstanceName[] = L"Local\\ClashVergeSlim_SingleInstance";
 
 class SingleInstance {
  public:
@@ -58,4 +58,4 @@ class SingleInstance {
 
 bool is_admin();
 
-}  // namespace cvn::platform
+}  // namespace cvs::platform

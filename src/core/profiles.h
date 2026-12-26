@@ -1,10 +1,10 @@
 #pragma once
-// Clash Verge Native — 订阅配置存储与订阅拉取（profiles.yaml 兼容子集）
+// Clash Verge Slim — 订阅配置存储与订阅拉取（profiles.yaml 兼容子集）
 #include <cstdint>
 #include <string>
 #include <vector>
 
-namespace cvn {
+namespace cvs {
 
 struct ProfileExtra {
     uint64_t upload = 0;
@@ -81,4 +81,4 @@ bool removeProfile(const std::wstring& dataDir, Profiles& p, const std::wstring&
 int importFromClashVergeDir(const std::wstring& dataDir, Profiles& p, const std::wstring& clashVergeDir,
                             std::wstring* err);
 
-}  // namespace cvn
+}  // namespace cvs

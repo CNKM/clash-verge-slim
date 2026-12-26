@@ -3,7 +3,7 @@
 必读：`agents\_shared\contract.md`；上游参考（按需）：
 `temp\clash-verge-plan\upstream\src-tauri\src\core\sysopt.rs`、`feat\proxy.rs`、`utils\connections_stream.rs`、`core\manager\lifecycle.rs`。
 核心：`D:\Program Files\Clash Verge\verge-mihomo.exe`（Mihomo Meta v1.19.35，已确认 `-v` 可跑）。
-沙箱：`F:\VAI\home\temp\clash-verge-plan\sandbox-C02`（`CVN_APP_DIR`）。
+沙箱：`F:\VAI\home\temp\clash-verge-plan\sandbox-C02`（`CVS_APP_DIR`）。
 
 ## 交付文件（自己名下）
 1. **src\core\mihomo_client.h/.cpp**（winhttp.lib）：
@@ -19,7 +19,7 @@
    - `Enable(host, port, bypass)`：写 `HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings` 的 ProxyEnable/ProxyServer/ProxyOverride，`InternetSetOptionW` INTERNET_OPTION_SETTINGS_CHANGED + REFRESH；
    - `Disable()`、`BackupTo(path)`、`RestoreIfDirty(path)`（启动时若存在备份文件则恢复并删备份）；
    - 默认 bypass：`<local>;localhost;127.*;10.*;172.16.*;192.168.*;169.254.*`。
-4. **src\core\autostart.h/.cpp**：`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 值 `ClashVergeNative` = `"<exe>" --silent`；`SetEnabled/IsEnabled`。
+4. **src\core\autostart.h/.cpp**：`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 值 `ClashVergeSlim` = `"<exe>" --silent`；`SetEnabled/IsEnabled`。
 5. **tests\C02**：沙箱最小配置（mixed-port 17897、external-controller `127.0.0.1:19097`、secret `test-secret`、一个 direct + 一个 selector 测试组 + 一条规则）；流程：启动 core → WaitReady → version/proxies/select/delay/configs 切 mode 再切回/reload → Stop → 确认端口释放、无残留进程；打印 PASS/FAIL；测试结束必须清理 core 进程。
 
 ## 验收与约束

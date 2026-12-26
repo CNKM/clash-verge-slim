@@ -4,7 +4,7 @@
 #include <string>
 #include "core_manager.h"
 
-namespace cvnsvc {
+namespace cvssvc {
 
 class IpcServer {
 public:
@@ -29,4 +29,4 @@ private:
     SECURITY_ATTRIBUTES sa_{};
 };
 
-}  // namespace cvnsvc
+}  // namespace cvssvc

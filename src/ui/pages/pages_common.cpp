@@ -1,11 +1,13 @@
-// Clash Verge Native · 页面共享绘制助手实现（U01）
+// Clash Verge Slim · 页面共享绘制助手实现（U01）
 #include "ui/pages/pages_common.h"
+
+#include "core/i18n.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 
-namespace cvn::ui {
+namespace cvs::ui {
 
 void DrawCard(Draw& d, float x, float y, float w, float h, bool active) {
   d.FillRound(x, y, w, h, 10.0f, W(theme::CARD));
@@ -128,8 +130,8 @@ std::wstring FmtTime(long long unixSec, bool dateOnly) {
 }
 
 std::wstring FmtUsedTotal(const ProfileView& p) {
-  if (!p.has_extra || p.extra.total == 0) return L"流量 —";
-  return L"已用 " + FmtTraffic(p.extra.upload + p.extra.download) + L" / " + FmtTraffic(p.extra.total);
+  if (!p.has_extra || p.extra.total == 0) return i18n::T("common.traffic_none");
+  return i18n::TF("common.traffic_used", { FmtTraffic(p.extra.upload + p.extra.download), FmtTraffic(p.extra.total) });
 }
 
 float DrawNoticeBar(Draw& d, const PageDrawEnv& env, const AppSnapshot& snap, std::vector<Hit>& hits, float y,
@@ -221,4 +223,4 @@ void DrawScrollbar(Draw& d, const PageDrawEnv& env, float top, float viewH, floa
   d.FillRound(trackX, ty, 4.0f, th, 2.0f, Rgb(0x3A4A63));
 }
 
-}  // namespace cvn::ui
+}  // namespace cvs::ui

@@ -1,4 +1,4 @@
-// Clash Verge Native · 主窗口（阶段 1 壳骨架）
+// Clash Verge Slim · 主窗口（阶段 1 壳骨架）
 #pragma once
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -17,7 +17,7 @@
 #include "ui/pages/pages.h"
 #include "ui/widgets/ui_widgets.h"
 
-namespace cvn::ui {
+namespace cvs::ui {
 
 struct Options {
   bool selftest = false;
@@ -49,6 +49,8 @@ class MainWindow {
   void SelectPage(PageId id);
   void Invalidate();
   void AddTrayIcon();
+  void UpdateTrayIcon();
+  HICON LoadTrayIcon(int idx);
   void RemoveTrayIcon();
   void ShowTrayBalloon(const std::wstring& title, const std::wstring& text);
   void ShowTrayMenu();
@@ -73,6 +75,8 @@ class MainWindow {
   bool closing_ = false;
   bool quitting_ = false;
   bool trayAdded_ = false;
+  int trayIconState_ = -1;
+  HICON trayHicon_ = nullptr;
   bool geometryApplied_ = false;
   int selftestTicks_ = 0;
   int uitestStep_ = 0;
@@ -97,6 +101,9 @@ class MainWindow {
   RectF btnMin_, btnMax_, btnClose_;
   RectF sidebar_;
   RectF nav_[3];
+  RectF appBadge_;          // 侧栏版本徽章（有新版本 / 已是最新）
+  bool appUpdConfirm_ = false;
+  RectF appUpdOk_, appUpdCancel_;
   RectF content_;
   RectF statusBar_;
   struct StatusHit {
@@ -109,4 +116,4 @@ class MainWindow {
   w2d::CanvasBitmap titleIcon_;  // 标题栏图标位图（懒创建）
 };
 
-}  // namespace cvn::ui
+}  // namespace cvs::ui

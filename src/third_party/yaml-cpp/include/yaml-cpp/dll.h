@@ -7,7 +7,7 @@
 // Definition yaml_cpp_EXPORTS using to building YAML-CPP as dll/so library
 // (definition created by CMake or defined manually)
 
-// Clash Verge Native: this vendored copy is always built statically into the exe
+// Clash Verge Slim: this vendored copy is always built statically into the exe
 // (build.cmd compiles src\third_party\yaml-cpp\src\*.cpp directly), so default to
 // static linkage when no build-system define is supplied.
 #ifndef YAML_CPP_STATIC_DEFINE

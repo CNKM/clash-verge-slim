@@ -1,15 +1,125 @@
-﻿// Clash Verge Native · 设置页（U01，按 D01 规格）
+﻿// Clash Verge Slim · 设置页（U01，按 D01 规格）
 #include <algorithm>
 #include <cstdlib>
 #include <utility>
 
+#include "core/i18n.h"
 #include "ui/pages/pages_common.h"
 
-namespace cvn::ui {
+namespace cvs::ui {
 
 namespace {
 
 using winrt::Microsoft::Graphics::Canvas::CanvasDrawingSession;
+
+// ---------------- 关于块（多行文本 + 可点击 GitHub 超链接） ----------------
+// 设置页命中 id（点击命中区；0 表示空白）
+enum SettingsHit : int {
+  kHitPortInput = 10,      // 混合端口输入框
+  kHitAllowLan = 11,       // 允许局域网整行
+  kHitBypassInput = 12,    // 系统代理绕过输入框
+  kHitTunStackBase = 13,   // TUN 栈分段：13 system / 14 gvisor / 15 mixed
+  kHitAutoLaunch = 16,     // 开机自启整行
+  kHitSilentStart = 17,    // 静默启动整行
+  kHitSvcInstall = 18,     // 安装服务按钮
+  kHitSvcUninstall = 19,   // 卸载服务按钮
+  kHitOpenDataDir = 20,    // 打开数据目录按钮
+  kHitSysProxyRow = 21,    // 系统代理整行
+  kHitTunRow = 22,         // TUN 模式整行
+  kHitDedup = 23,          // 去重节点分组整行
+  kHitModalCancel = 30,    // 确认框：取消
+  kHitModalOk = 31,        // 确认框：确定
+  kHitTunTip = 40,         // TUN 栈 ? 说明
+  kHitBypassTip = 41,      // 系统代理绕过 ? 说明
+  kHitCoreCheck = 42,      // 内核：检查更新 / 重试
+  kHitCoreDownload = 43,   // 内核：下载 / 下载内核
+  kHitCoreInstall = 44,    // 内核：安装并重启
+  kHitGeoCheck = 45,       // GeoIP：检查更新 / 重试
+  kHitGeoUpdate = 46,      // GeoIP：更新数据
+  kHitLangZh = 50,         // 语言：简体中文
+  kHitLangEn = 51,         // 语言：English
+  kHitAboutLinkBase = 60,  // 60..69：关于区超链接（点击用浏览器打开）
+  kHitNoticeBase = 900000  // 通知条（DrawNoticeBar 的 id 偏移）
+};
+
+constexpr const wchar_t* kRepoUrl = L"https://github.com/CNKM/clash-verge-slim";
+
+struct AboutRef {
+  const char* desc_key;  // i18n key：条目描述（名称 / 许可 / 用途）
+  const wchar_t* url;
+  const wchar_t* url2;   // 可空：同一行第二个链接
+};
+
+const AboutRef kAboutRefs[] = {
+  { "settings.about_ref_verge", L"https://github.com/clash-verge-rev/clash-verge-rev", nullptr },
+  { "settings.about_ref_mihomo", L"https://github.com/MetaCubeX/mihomo", nullptr },
+  { "settings.about_ref_geo", L"https://github.com/MetaCubeX/meta-rules-dat", nullptr },
+  { "settings.about_ref_libs", L"https://github.com/jbeder/yaml-cpp", L"https://github.com/nlohmann/json" },
+};
+
+const wchar_t* AboutLinkUrl(int idx) {
+  if (idx == 0) return kRepoUrl;
+  int n = 1;
+  for (const AboutRef& r : kAboutRefs) {
+    if (idx == n) return r.url;
+    ++n;
+    if (r.url2) {
+      if (idx == n) return r.url2;
+      ++n;
+    }
+  }
+  return nullptr;
+}
+
+// d 非空时绘制；返回块总高度（d 为空只量高，供卡片高度计算）
+float DrawAboutBlock(Draw* d, float x, float y, float w, const AppSnapshot& s, int px11, int px10,
+                     std::vector<Hit>* hits, int hover) {
+  const float lh = 19.0f;
+  const float gap = 3.0f;
+  float cy = y;
+  auto plain = [&](const std::wstring& text, WinColor col, int px) {
+    const float h = MeasureTextWrapped(text, w, px, 400);
+    if (d) d->TextWrapped(text, x, cy, w, h + 2.0f, col, px);
+    cy += h + gap;
+  };
+  auto link = [&](float lx, const std::wstring& url, int id) {
+    const float uw = MeasureText(url, px11, 400);
+    if (d) {
+      if (hover == id) d->FillRound(lx - 2.0f, cy - 1.0f, uw + 4.0f, lh + 2.0f, 4.0f, AccentSoftBg());
+      d->Text(url, lx, cy, uw + 2.0f, lh, W(theme::ACCENT), px11, 400, 0, 2);
+      d->DrawLine(lx, cy + lh - 4.0f, lx + uw, cy + lh - 4.0f, W(theme::ACCENT, 0.65f), 1.0f);
+    }
+    if (hits) hits->push_back({ RectF{ lx, cy, uw, lh }, id });
+  };
+
+  // 版本与衍生声明、作者
+  plain(i18n::TF("settings.about_line", { s.app_version }), W(theme::MUTED), px11);
+  plain(i18n::TF("settings.about_author", { std::wstring(L"PeerLessSoul") }), W(theme::TEXT), px11);
+  // 项目源码（超链接）
+  {
+    const std::wstring label = i18n::T("settings.about_source_label");
+    const float lw = MeasureText(label, px11, 400);
+    if (d) d->Text(label, x, cy, lw + 2.0f, lh, W(theme::MUTED), px11, 400, 0, 2);
+    link(x + lw, kRepoUrl, kHitAboutLinkBase);
+    cy += lh + gap;
+  }
+  // 引用资源：每条一行描述 + 一行 GitHub 链接
+  plain(i18n::T("settings.about_refs"), W(theme::DIM), px10);
+  int id = kHitAboutLinkBase + 1;
+  for (const AboutRef& r : kAboutRefs) {
+    plain(L"\u00b7 " + i18n::T(r.desc_key), W(theme::MUTED), px11);
+    float lx = x + 12.0f;
+    link(lx, r.url, id++);
+    if (r.url2) {
+      lx += MeasureText(r.url, px11, 400) + 6.0f;
+      if (d) d->Text(L"\u00b7", lx, cy, 12.0f, lh, W(theme::DIM), px11, 400, 0, 2);
+      lx += 14.0f;
+      link(lx, r.url2, id++);
+    }
+    cy += lh + gap;
+  }
+  return cy - y;
+}
 
 class SettingsPage : public Page {
  public:
@@ -24,14 +134,14 @@ class SettingsPage : public Page {
     sb_ = ScrollBarGeom{};
     if (!env.ds) return;
     CanvasDrawingSession ds = *env.ds;
-    cvn::ui::Draw d(ds, DeviceFromSession(ds), env.fontScale, env.w, env.h);
+    cvs::ui::Draw d(ds, DeviceFromSession(ds), env.fontScale, env.w, env.h);
     const AppSnapshot s = AppController::Instance().Snapshot();
     const Settings& st = s.settings;
     const float cw = env.w;
     if (focus_ != 1) portText_ = std::to_wstring(st.mixed_port);
     if (focus_ != 2) bypassText_ = st.system_proxy_bypass;
 
-    d.Text(L"设置", env.x, env.y, 120.0f, 30.0f, W(theme::TEXT), d.Px(20), 600, 0, 2);
+    d.Text(i18n::T("settings.title"), env.x, env.y, 120.0f, 30.0f, W(theme::TEXT), d.Px(20), 600, 0, 2);
     const float top = env.y + 38.0f;
     const float viewH = std::max(10.0f, env.h - 38.0f);
     float y = top - scroll_;
@@ -51,44 +161,44 @@ class SettingsPage : public Page {
       DrawCard(d, env.x, y, cw, h);
       const RectF row1{ env.x, y, cw, h * 0.5f };
       const RectF row2{ env.x, y + h * 0.5f, cw, h * 0.5f };
-      if (hover_ == 21) d.FillRound(row1.x + 2.0f, row1.y + 2.0f, row1.w - 4.0f, row1.h - 4.0f, 8.0f, WhiteHoverBg());
-      if (hover_ == 22) d.FillRound(row2.x + 2.0f, row2.y + 2.0f, row2.w - 4.0f, row2.h - 4.0f, 8.0f, WhiteHoverBg());
+      if (hover_ == kHitSysProxyRow) d.FillRound(row1.x + 2.0f, row1.y + 2.0f, row1.w - 4.0f, row1.h - 4.0f, 8.0f, WhiteHoverBg());
+      if (hover_ == kHitTunRow) d.FillRound(row2.x + 2.0f, row2.y + 2.0f, row2.w - 4.0f, row2.h - 4.0f, 8.0f, WhiteHoverBg());
       d.DrawLine(env.x + 20.0f, y + h * 0.5f, env.x + cw - 20.0f, y + h * 0.5f, W(theme::BORDER), 1.0f);
 
-      d.Text(L"系统代理", env.x + 20.0f, row1.y + 8.0f, 200.0f, 24.0f, W(theme::TEXT), px13, 600, 0, 2);
+      d.Text(i18n::T("settings.sysproxy"), env.x + 20.0f, row1.y + 8.0f, 200.0f, 24.0f, W(theme::TEXT), px13, 600, 0, 2);
       const std::wstring spSub =
-          s.system_proxy ? (L"已开启 · 127.0.0.1:" + std::to_wstring(s.mixed_port)) : L"已关闭";
+          s.system_proxy ? i18n::TF("settings.sysproxy_on", { std::to_wstring(s.mixed_port) }) : i18n::T("settings.sysproxy_off");
       d.Text(spSub, env.x + 20.0f, row1.y + 32.0f, cw - 100.0f, 20.0f, s.system_proxy ? W(theme::GREEN) : W(theme::MUTED),
              px11, 400, 0, 2);
       DrawSwitch(d, env.x + cw - 16.0f - 40.0f, row1.y + (row1.h - 22.0f) * 0.5f, s.system_proxy);
-      hits_.push_back({ row1, 21 });
+      hits_.push_back({ row1, kHitSysProxyRow });
 
-      d.Text(L"TUN 模式", env.x + 20.0f, row2.y + 8.0f, 200.0f, 24.0f, W(theme::TEXT), px13, 600, 0, 2);
+      d.Text(i18n::T("settings.tun"), env.x + 20.0f, row2.y + 8.0f, 200.0f, 24.0f, W(theme::TEXT), px13, 600, 0, 2);
       std::wstring tunSub;
       WinColor tunSubCol = W(theme::MUTED);
       if (s.tun) {
-        tunSub = L"已开启 · 服务模式";
+        tunSub = i18n::T("settings.tun_on_service");
         tunSubCol = W(theme::GREEN);
       } else if (s.service_state == 3) {
-        tunSub = L"已关闭 · TUN 服务运行中";
+        tunSub = i18n::T("settings.tun_off_svc_running");
       } else if (s.service_state == 2) {
-        tunSub = L"已关闭 · TUN 服务已安装（未运行）";
+        tunSub = i18n::T("settings.tun_off_svc_installed");
         tunSubCol = W(theme::AMBER);
       } else if (s.service_state == 1) {
-        tunSub = L"已关闭 · TUN 服务未安装";
+        tunSub = i18n::T("settings.tun_off_svc_missing");
       } else {
-        tunSub = L"已关闭 · 正在检测 TUN 服务…";
+        tunSub = i18n::T("settings.tun_off_svc_checking");
         tunSubCol = W(theme::DIM);
       }
       d.Text(tunSub, env.x + 20.0f, row2.y + 32.0f, cw - 220.0f, 20.0f, tunSubCol, px11, 400, 0, 2);
-      hits_.push_back({ row2, 22 });
+      hits_.push_back({ row2, kHitTunRow });
       const RectF svcBtn{ env.x + cw - 16.0f - 40.0f - 12.0f - 84.0f, row2.y + (row2.h - 26.0f) * 0.5f, 84.0f, 26.0f };
       if (s.service_state == 3 || s.service_state == 2) {
-        DrawButton(d, svcBtn, L"卸载", 2, hover_ == 19, false);
-        hits_.push_back({ svcBtn, 19 });
+        DrawButton(d, svcBtn, i18n::T("settings.svc_uninstall"), 2, hover_ == kHitSvcUninstall, false);
+        hits_.push_back({ svcBtn, kHitSvcUninstall });
       } else if (s.service_state == 1) {
-        DrawButton(d, svcBtn, L"安装服务", 0, hover_ == 18, false);
-        hits_.push_back({ svcBtn, 18 });
+        DrawButton(d, svcBtn, i18n::T("settings.svc_install"), 0, hover_ == kHitSvcInstall, false);
+        hits_.push_back({ svcBtn, kHitSvcInstall });
       }
       DrawSwitch(d, env.x + cw - 16.0f - 40.0f, row2.y + (row2.h - 22.0f) * 0.5f, s.tun);
       y += h + 12.0f;
@@ -98,68 +208,68 @@ class SettingsPage : public Page {
     {
       const float h = 280.0f;
       DrawCard(d, env.x, y, cw, h);
-      d.Text(L"基础", env.x + 20.0f, y + 10.0f, 120.0f, 22.0f, W(theme::MUTED), px11, 600, 0, 2);
+      d.Text(i18n::T("settings.sec_basic"), env.x + 20.0f, y + 10.0f, 120.0f, 22.0f, W(theme::MUTED), px11, 600, 0, 2);
 
       // 混合端口
       float ry = y + 36.0f;
-      d.Text(L"混合端口", env.x + 20.0f, ry, 160.0f, 36.0f, W(theme::TEXT), px13, 400, 0, 2);
+      d.Text(i18n::T("settings.mixed_port"), env.x + 20.0f, ry, 160.0f, 36.0f, W(theme::TEXT), px13, 400, 0, 2);
       const RectF portR{ env.x + 180.0f, ry + 2.0f, 110.0f, 32.0f };
       DrawInputBox(d, portR, portText_, L"7897", focus_ == 1);
-      hits_.push_back({ portR, 10 });
+      hits_.push_back({ portR, kHitPortInput });
       d.Text(errText_.empty() ? L"1–65535" : errText_, portR.right() + 10.0f, ry, 200.0f, 36.0f,
              errText_.empty() ? W(theme::DIM) : W(theme::RED), px10, 400, 0, 2);
       d.DrawLine(env.x + 20.0f, ry + 42.0f, env.x + cw - 20.0f, ry + 42.0f, W(theme::BORDER), 1.0f);
 
       // 允许局域网
       ry += 48.0f;
-      d.Text(L"允许局域网连接", env.x + 20.0f, ry, 200.0f, 36.0f, W(theme::TEXT), px13, 400, 0, 2);
-      d.Text(L"同一局域网设备可连接此代理", env.x + 180.0f, ry, cw - 300.0f, 36.0f, W(theme::DIM), px10, 400, 0, 2);
+      d.Text(i18n::T("settings.allow_lan"), env.x + 20.0f, ry, 200.0f, 36.0f, W(theme::TEXT), px13, 400, 0, 2);
+      d.Text(i18n::T("settings.allow_lan_hint"), env.x + 180.0f, ry, cw - 300.0f, 36.0f, W(theme::DIM), px10, 400, 0, 2);
       const RectF sw1{ env.x + cw - 16.0f - 40.0f, ry + 7.0f, 40.0f, 22.0f };
       DrawSwitch(d, sw1.x, sw1.y, st.allow_lan);
-      hits_.push_back({ RectF{ env.x, ry, cw, 40.0f }, 11 });
+      hits_.push_back({ RectF{ env.x, ry, cw, 40.0f }, kHitAllowLan });
       d.DrawLine(env.x + 20.0f, ry + 42.0f, env.x + cw - 20.0f, ry + 42.0f, W(theme::BORDER), 1.0f);
 
       // TUN 栈（带 ? 说明浮层）
       ry += 48.0f;
-      d.Text(L"TUN 栈", env.x + 20.0f, ry, 160.0f, 36.0f, W(theme::TEXT), px13, 400, 0, 2);
+      d.Text(i18n::T("settings.tun_stack"), env.x + 20.0f, ry, 160.0f, 36.0f, W(theme::TEXT), px13, 400, 0, 2);
       const RectF segR{ env.x + 180.0f, ry + 2.0f, 240.0f, 32.0f };
       int sel = 0;
       if (st.tun_stack == L"gvisor") sel = 1;
       else if (st.tun_stack == L"mixed") sel = 2;
-      DrawSegmented(d, segR, { L"系统", L"gVisor", L"混合" }, sel, true);
+      DrawSegmented(d, segR, { i18n::T("settings.tun_stack_system"), std::wstring(L"gVisor"), i18n::T("settings.tun_stack_mixed") }, sel, true);
       const float iw = segR.w / 3.0f;
-      for (int i = 0; i < 3; ++i) hits_.push_back({ RectF{ segR.x + iw * i, segR.y, iw, segR.h }, 13 + i });
+      for (int i = 0; i < 3; ++i) hits_.push_back({ RectF{ segR.x + iw * i, segR.y, iw, segR.h }, kHitTunStackBase + i });
       const float qcx = segR.right() + 24.0f, qcy = ry + 18.0f;
       if (stackTip_) d.FillCircle(qcx, qcy, 12.0f, AccentSoftBg());
-      else if (hover_ == 40) d.FillCircle(qcx, qcy, 12.0f, WhiteHoverBg());
+      else if (hover_ == kHitTunTip) d.FillCircle(qcx, qcy, 12.0f, WhiteHoverBg());
       d.DrawCircle(qcx, qcy, 11.0f, stackTip_ ? W(theme::ACCENT) : W(theme::BORDER), 1.0f);
       d.Text(L"?", qcx - 12.0f, qcy - 12.0f, 24.0f, 24.0f, stackTip_ ? W(theme::ACCENT) : W(theme::MUTED), px11, 600, 2, 2);
-      hits_.push_back({ RectF{ qcx - 13.0f, qcy - 13.0f, 26.0f, 26.0f }, 40 });
+      hits_.push_back({ RectF{ qcx - 13.0f, qcy - 13.0f, 26.0f, 26.0f }, kHitTunTip });
       stackTipY_ = ry + 44.0f;
       d.DrawLine(env.x + 20.0f, ry + 42.0f, env.x + cw - 20.0f, ry + 42.0f, W(theme::BORDER), 1.0f);
 
       // 系统代理绕过（带 ? 说明浮层）
       ry += 48.0f;
-      const std::wstring bypLabel = L"系统代理绕过";
+      const std::wstring bypLabel = i18n::T("settings.bypass");
       d.Text(bypLabel, env.x + 20.0f, ry, 160.0f, 36.0f, W(theme::TEXT), px13, 400, 0, 2);
       const float bqcx = env.x + 20.0f + MeasureText(bypLabel, px13, 400) + 18.0f, bqcy = ry + 18.0f;
       if (bypassTip_) d.FillCircle(bqcx, bqcy, 12.0f, AccentSoftBg());
-      else if (hover_ == 41) d.FillCircle(bqcx, bqcy, 12.0f, WhiteHoverBg());
+      else if (hover_ == kHitBypassTip) d.FillCircle(bqcx, bqcy, 12.0f, WhiteHoverBg());
       d.DrawCircle(bqcx, bqcy, 11.0f, bypassTip_ ? W(theme::ACCENT) : W(theme::BORDER), 1.0f);
       d.Text(L"?", bqcx - 12.0f, bqcy - 12.0f, 24.0f, 24.0f, bypassTip_ ? W(theme::ACCENT) : W(theme::MUTED), px11, 600, 2, 2);
-      hits_.push_back({ RectF{ bqcx - 13.0f, bqcy - 13.0f, 26.0f, 26.0f }, 41 });
+      hits_.push_back({ RectF{ bqcx - 13.0f, bqcy - 13.0f, 26.0f, 26.0f }, kHitBypassTip });
       bypassTipY_ = ry + 44.0f;
       const RectF bypR{ env.x + 180.0f, ry + 2.0f, cw - 180.0f - 20.0f, 32.0f };
       DrawInputBox(d, bypR, bypassText_, L"<local>;localhost;127.*;10.*;172.16.*;192.168.*;169.254.*", focus_ == 2);
-      hits_.push_back({ bypR, 12 });
+      hits_.push_back({ bypR, kHitBypassInput });
       d.DrawLine(env.x + 20.0f, ry + 42.0f, env.x + cw - 20.0f, ry + 42.0f, W(theme::BORDER), 1.0f);
 
       // 去重节点分组（只列不重复节点，自动排第一组）
       ry += 48.0f;
-      d.Text(L"去重节点分组", env.x + 20.0f, ry, 200.0f, 36.0f, W(theme::TEXT), px13, 400, 0, 2);
-      d.Text(L"只列不重复的节点，自动排在第一组", env.x + 180.0f, ry, cw - 300.0f, 36.0f, W(theme::DIM), px10, 400, 0, 2);
+      d.Text(i18n::T("settings.dedup"), env.x + 20.0f, ry, 200.0f, 36.0f, W(theme::TEXT), px13, 400, 0, 2);
+      d.Text(i18n::T("settings.dedup_hint"), env.x + 180.0f, ry, cw - 300.0f, 36.0f, W(theme::DIM), px10, 400, 0, 2);
       DrawSwitch(d, env.x + cw - 16.0f - 40.0f, ry + 7.0f, st.dedup_group);
-      hits_.push_back({ RectF{ env.x, ry, cw, 40.0f }, 23 });
+      hits_.push_back({ RectF{ env.x, ry, cw, 40.0f }, kHitDedup });
       y += h + 12.0f;
     }
 
@@ -167,37 +277,51 @@ class SettingsPage : public Page {
     {
       const float h = 132.0f;
       DrawCard(d, env.x, y, cw, h);
-      d.Text(L"启动", env.x + 20.0f, y + 10.0f, 120.0f, 22.0f, W(theme::MUTED), px11, 600, 0, 2);
+      d.Text(i18n::T("settings.sec_startup"), env.x + 20.0f, y + 10.0f, 120.0f, 22.0f, W(theme::MUTED), px11, 600, 0, 2);
       float ry = y + 36.0f;
-      d.Text(L"开机自启", env.x + 20.0f, ry, 200.0f, 30.0f, W(theme::TEXT), px13, 400, 0, 2);
-      d.Text(L"登录 Windows 后自动启动", env.x + 180.0f, ry, cw - 300.0f, 30.0f, W(theme::DIM), px10, 400, 0, 2);
+      d.Text(i18n::T("settings.autostart"), env.x + 20.0f, ry, 200.0f, 30.0f, W(theme::TEXT), px13, 400, 0, 2);
+      d.Text(i18n::T("settings.autostart_hint"), env.x + 180.0f, ry, cw - 300.0f, 30.0f, W(theme::DIM), px10, 400, 0, 2);
       DrawSwitch(d, env.x + cw - 16.0f - 40.0f, ry + 4.0f, st.auto_launch);
-      hits_.push_back({ RectF{ env.x, ry, cw, 34.0f }, 16 });
+      hits_.push_back({ RectF{ env.x, ry, cw, 34.0f }, kHitAutoLaunch });
       ry += 48.0f;
-      d.Text(L"静默启动", env.x + 20.0f, ry, 200.0f, 30.0f, W(theme::TEXT), px13, 400, 0, 2);
-      d.Text(L"启动时只显示托盘图标，不弹出主窗口", env.x + 180.0f, ry, cw - 300.0f, 30.0f, W(theme::DIM), px10, 400, 0, 2);
+      d.Text(i18n::T("settings.silent_start"), env.x + 20.0f, ry, 200.0f, 30.0f, W(theme::TEXT), px13, 400, 0, 2);
+      d.Text(i18n::T("settings.silent_start_hint"), env.x + 180.0f, ry, cw - 300.0f, 30.0f, W(theme::DIM), px10, 400, 0, 2);
       DrawSwitch(d, env.x + cw - 16.0f - 40.0f, ry + 4.0f, st.silent_start);
-      hits_.push_back({ RectF{ env.x, ry, cw, 34.0f }, 17 });
+      hits_.push_back({ RectF{ env.x, ry, cw, 34.0f }, kHitSilentStart });
       y += h + 12.0f;
     }
 
     // ---- 其他 ----
     {
-      const float h = 220.0f;
+      // 关于块按内容实际高度测量（多行 + 引用资源链接），卡片高度随之增长
+      const float aboutH = DrawAboutBlock(nullptr, env.x + 130.0f, 0.0f, cw - 150.0f, s, px11, px10, nullptr, 0);
+      const float h = 228.0f + aboutH + 14.0f;
       DrawCard(d, env.x, y, cw, h);
-      d.Text(L"其他", env.x + 20.0f, y + 10.0f, 120.0f, 22.0f, W(theme::MUTED), px11, 600, 0, 2);
+      d.Text(i18n::T("settings.sec_other"), env.x + 20.0f, y + 10.0f, 120.0f, 22.0f, W(theme::MUTED), px11, 600, 0, 2);
       float ry = y + 36.0f;
-      d.Text(L"数据目录", env.x + 20.0f, ry, 120.0f, 32.0f, W(theme::TEXT), px13, 400, 0, 2);
+      // 语言（简体中文 / English）：切换后立即重载文案
+      d.Text(i18n::T("settings.language"), env.x + 20.0f, ry, 160.0f, 32.0f, W(theme::TEXT), px13, 400, 0, 2);
+      {
+        const RectF langR{ env.x + 180.0f, ry + 2.0f, 200.0f, 32.0f };
+        const int lsel = i18n::CurrentLanguage() == L"en-US" ? 1 : 0;
+        DrawSegmented(d, langR, { std::wstring(L"简体中文"), std::wstring(L"English") }, lsel, true);
+        const float lw = langR.w / 2.0f;
+        hits_.push_back({ RectF{ langR.x, langR.y, lw, langR.h }, kHitLangZh });
+        hits_.push_back({ RectF{ langR.x + lw, langR.y, lw, langR.h }, kHitLangEn });
+      }
+      d.DrawLine(env.x + 20.0f, ry + 42.0f, env.x + cw - 20.0f, ry + 42.0f, W(theme::BORDER), 1.0f);
+      ry += 48.0f;
+      d.Text(i18n::T("settings.data_dir"), env.x + 20.0f, ry, 120.0f, 32.0f, W(theme::TEXT), px13, 400, 0, 2);
       const float ddW = cw - 20.0f - 180.0f - 90.0f;
       if (ElideMiddle(s.data_dir, ddW, px10, 400) != s.data_dir) tips_.push_back({ env.x + 130.0f, ry, ddW, 32.0f, s.data_dir });
       d.Text(ElideMiddle(s.data_dir, ddW, px10, 400), env.x + 130.0f, ry, ddW, 32.0f, W(theme::MUTED), px10, 400, 0, 2);
       const RectF openR{ env.x + cw - 20.0f - 72.0f, ry + 1.0f, 72.0f, 30.0f };
-      DrawButton(d, openR, L"打开", 1, hover_ == 20, false);
-      hits_.push_back({ openR, 20 });
+      DrawButton(d, openR, i18n::T("settings.open"), 1, hover_ == kHitOpenDataDir, false);
+      hits_.push_back({ openR, kHitOpenDataDir });
       ry += 48.0f;
       // 核心版本 + 检查更新 / 下载 / 安装（文字与按钮随内核更新状态切换）
       {
-        d.Text(L"核心版本", env.x + 20.0f, ry, 110.0f, 30.0f, W(theme::TEXT), px13, 400, 0, 2);
+        d.Text(i18n::T("settings.core_version"), env.x + 20.0f, ry, 110.0f, 30.0f, W(theme::TEXT), px13, 400, 0, 2);
         auto mb = [](long long b) {
           wchar_t buf[32] = { 0 };
           swprintf_s(buf, L"%.1f MB", static_cast<double>(b) / (1024.0 * 1024.0));
@@ -213,74 +337,73 @@ class SettingsPage : public Page {
         float btnW = 92.0f;
         switch (s.core_update_state) {
           case 1:
-            line = cur + L" · 正在检查更新…";
-            btn = L"检查中…";
+            line = cur + i18n::T("settings.core_checking");
+            btn = i18n::T("settings.checking");
             btnDisabled = true;
             break;
           case 2:
-            line = cur + L" · 已是最新";
-            btn = L"检查更新";
-            btnId = 42;
+            line = cur + i18n::T("settings.core_latest");
+            btn = i18n::T("settings.check_update");
+            btnId = kHitCoreCheck;
             break;
           case 3:
-            line = cur + L" → " + s.core_latest_version + L" 可用";
+            line = i18n::TF("settings.core_update_avail", { cur, s.core_latest_version });
             col = W(theme::AMBER);
-            btn = L"下载更新";
+            btn = i18n::T("settings.download_update");
             btnKind = 0;
-            btnId = 43;
+            btnId = kHitCoreDownload;
             break;
           case 4: {
             const int pct = static_cast<int>(s.core_update_progress * 100.0f + 0.5f);
-            line = s.core_latest_version + L" · 下载中 " + std::to_wstring(pct) + L"%（" + mb(s.core_update_done) + L" / " +
-                   mb(s.core_update_total) + L"）";
-            btn = L"下载中 " + std::to_wstring(pct) + L"%";
+            line = i18n::TF("settings.core_downloading", { s.core_latest_version, std::to_wstring(pct), mb(s.core_update_done), mb(s.core_update_total) });
+            btn = i18n::TF("settings.downloading_btn", { std::to_wstring(pct) });
             btnDisabled = true;
             btnW = 112.0f;
             break;
           }
           case 5:
             if (s.tun) {
-              line = s.core_latest_version + L" 已下载 · 请先关闭 TUN 再安装";
+              line = i18n::TF("settings.core_downloaded_tun", { s.core_latest_version });
               col = W(theme::AMBER);
-              btn = L"安装并重启核心";
+              btn = i18n::T("settings.install_restart");
               btnDisabled = true;
               btnW = 128.0f;
             } else {
-              line = s.core_latest_version + L" 已下载并校验，等待安装";
+              line = i18n::TF("settings.core_downloaded_ready", { s.core_latest_version });
               col = W(theme::AMBER);
-              btn = L"安装并重启核心";
+              btn = i18n::T("settings.install_restart");
               btnKind = 0;
-              btnId = 44;
+              btnId = kHitCoreInstall;
               btnW = 128.0f;
             }
             break;
           case 6:
-            line = L"正在安装 " + s.core_latest_version + L"…";
-            btn = L"安装中…";
+            line = i18n::TF("settings.installing", { s.core_latest_version });
+            btn = i18n::T("settings.installing_btn");
             btnDisabled = true;
             btnW = 128.0f;
             break;
           case 7:
             line = s.core_latest_version.empty()
-                       ? L"未找到内核 verge-mihomo.exe"
-                       : (L"未找到内核 verge-mihomo.exe（可下载 " + s.core_latest_version + L"）");
+                       ? i18n::T("settings.core_missing")
+                       : i18n::TF("settings.core_missing_download", { s.core_latest_version });
             col = W(theme::RED);
-            btn = L"下载内核";
+            btn = i18n::T("settings.download_core");
             btnKind = 0;
-            btnId = 43;
+            btnId = kHitCoreDownload;
             btnW = 92.0f;
             break;
           case 8:
-            line = L"失败：" + (s.core_update_msg.empty() ? L"网络错误" : s.core_update_msg);
+            line = i18n::TF("settings.failed", { s.core_update_msg.empty() ? i18n::T("settings.net_error") : s.core_update_msg });
             col = W(theme::RED);
-            btn = L"重试";
-            btnId = 42;
+            btn = i18n::T("settings.retry");
+            btnId = kHitCoreCheck;
             btnW = 72.0f;
             break;
           default:
             line = cur;
-            btn = L"检查更新";
-            btnId = 42;
+            btn = i18n::T("settings.check_update");
+            btnId = kHitCoreCheck;
             break;
         }
         const RectF verBtn{ env.x + cw - 20.0f - btnW, ry + 1.0f, btnW, 28.0f };
@@ -293,51 +416,50 @@ class SettingsPage : public Page {
       ry += 48.0f;
       // GeoIP 数据（Country.mmdb / geoip.dat / geosite.dat）+ 检查更新 / 更新（来源 MetaCubeX/meta-rules-dat）
       {
-        d.Text(L"GeoIP 数据", env.x + 20.0f, ry, 110.0f, 30.0f, W(theme::TEXT), px13, 400, 0, 2);
+        d.Text(i18n::T("settings.geoip"), env.x + 20.0f, ry, 110.0f, 30.0f, W(theme::TEXT), px13, 400, 0, 2);
         auto mb = [](long long b) {
           wchar_t buf[32] = { 0 };
           swprintf_s(buf, L"%.1f MB", static_cast<double>(b) / (1024.0 * 1024.0));
           return std::wstring(buf);
         };
-        std::wstring line = L"未检查";
+        std::wstring line = i18n::T("settings.geo_unchecked");
         WinColor col = W(theme::MUTED);
-        std::wstring btn = L"检查更新";
+        std::wstring btn = i18n::T("settings.check_update");
         int btnKind = 1;
         bool btnDisabled = false;
-        int btnId = 45;
+        int btnId = kHitGeoCheck;
         float btnW = 92.0f;
         switch (s.geo_update_state) {
           case 1:
-            line = L"正在检查更新…";
-            btn = L"检查中…";
+            line = i18n::T("settings.checking_update");
+            btn = i18n::T("settings.checking");
             btnDisabled = true;
             btnId = 0;
             break;
           case 2:
-            line = L"数据 " + s.geo_latest_version + L" · 已是最新";
+            line = i18n::TF("settings.geo_latest", { s.geo_latest_version });
             break;
           case 3:
-            line = L"→ " + s.geo_latest_version + L" 可用";
+            line = i18n::TF("settings.geo_update_avail", { s.geo_latest_version });
             col = W(theme::AMBER);
-            btn = L"更新数据";
+            btn = i18n::T("settings.update_data");
             btnKind = 0;
-            btnId = 46;
+            btnId = kHitGeoUpdate;
             break;
           case 4: {
             const int pct = static_cast<int>(s.geo_update_progress * 100.0f + 0.5f);
-            line = L"更新中 " + std::to_wstring(pct) + L"%（" + mb(s.geo_update_done) + L" / " + mb(s.geo_update_total) +
-                   L"）";
-            btn = L"更新中 " + std::to_wstring(pct) + L"%";
+            line = i18n::TF("settings.geo_updating", { std::to_wstring(pct), mb(s.geo_update_done), mb(s.geo_update_total) });
+            btn = i18n::TF("settings.geo_updating_btn", { std::to_wstring(pct) });
             btnDisabled = true;
             btnId = 0;
             btnW = 112.0f;
             break;
           }
           case 5:
-            line = L"失败：" + (s.geo_update_msg.empty() ? L"网络错误" : s.geo_update_msg);
+            line = i18n::TF("settings.failed", { s.geo_update_msg.empty() ? i18n::T("settings.net_error") : s.geo_update_msg });
             col = W(theme::RED);
-            btn = L"重试";
-            btnId = 45;
+            btn = i18n::T("settings.retry");
+            btnId = kHitGeoCheck;
             btnW = 72.0f;
             break;
           default:
@@ -351,10 +473,8 @@ class SettingsPage : public Page {
         if (btnId != 0) hits_.push_back({ geoBtn, btnId });
       }
       ry += 48.0f;
-      d.Text(L"关于", env.x + 20.0f, ry, 120.0f, 26.0f, W(theme::TEXT), px13, 400, 0, 2);
-      const std::wstring about = L"Clash Verge Native " + s.app_version + L" · 基于 clash-verge-rev 的非官方衍生 · GPL-3.0";
-      if (ElideRight(about, cw - 150.0f, px11, 400) != about) tips_.push_back({ env.x + 130.0f, ry, cw - 150.0f, 26.0f, about });
-      d.Text(about, env.x + 130.0f, ry, cw - 150.0f, 26.0f, W(theme::MUTED), px11, 400, 0, 2);
+      d.Text(i18n::T("settings.about"), env.x + 20.0f, ry, 120.0f, 26.0f, W(theme::TEXT), px13, 400, 0, 2);
+      DrawAboutBlock(&d, env.x + 130.0f, ry, cw - 150.0f, s, px11, px10, &hits_, hover_);
       y += h + 12.0f;
     }
 
@@ -372,17 +492,17 @@ class SettingsPage : public Page {
       const float th = 212.0f;
       d.FillRound(tx, ty, tw, th, 10.0f, Rgb(0x151D2C));
       d.StrokeRound(tx, ty, tw, th, 10.0f, Rgb(0x2E3A4F), 1.0f);
-      d.Text(L"TUN 栈说明", tx + 16.0f, ty + 10.0f, tw - 32.0f, 22.0f, W(theme::TEXT), d.Px(12), 600, 0, 2);
+      d.Text(i18n::T("settings.tun_tip_title"), tx + 16.0f, ty + 10.0f, tw - 32.0f, 22.0f, W(theme::TEXT), d.Px(12), 600, 0, 2);
       float ly = ty + 38.0f;
-      d.TextWrapped(L"系统：Windows 内核 TCP/IP 协议栈，速度最快、CPU 占用最低；绝大多数场景首选（默认）。", tx + 16.0f,
+      d.TextWrapped(i18n::T("settings.tun_tip_system"), tx + 16.0f,
                     ly, tw - 32.0f, 46.0f, W(theme::MUTED), d.Px(10));
       ly += 48.0f;
-      d.TextWrapped(L"gVisor：用户态协议栈，兼容性最好、不依赖系统栈；吞吐与 CPU 开销略差，适合系统栈异常或与其它网络软件冲突时使用。",
+      d.TextWrapped(i18n::T("settings.tun_tip_gvisor"),
                     tx + 16.0f, ly, tw - 32.0f, 46.0f, W(theme::MUTED), d.Px(10));
       ly += 48.0f;
-      d.TextWrapped(L"混合：TCP 走系统栈、UDP 走 gVisor，兼顾速度与 UDP 兼容；适合游戏、语音等 UDP 流量较多的场景。", tx + 16.0f,
+      d.TextWrapped(i18n::T("settings.tun_tip_mixed"), tx + 16.0f,
                     ly, tw - 32.0f, 46.0f, W(theme::MUTED), d.Px(10));
-      d.Text(L"点击任意处关闭", tx + 16.0f, ty + th - 26.0f, tw - 32.0f, 18.0f, W(theme::DIM), d.Px(10), 400, 0, 2);
+      d.Text(i18n::T("settings.tip_close"), tx + 16.0f, ty + th - 26.0f, tw - 32.0f, 18.0f, W(theme::DIM), d.Px(10), 400, 0, 2);
     }
 
     // ---- 系统代理绕过说明浮层（TIP）----
@@ -393,22 +513,21 @@ class SettingsPage : public Page {
       const float th = 166.0f;
       d.FillRound(tx, ty, tw, th, 10.0f, Rgb(0x151D2C));
       d.StrokeRound(tx, ty, tw, th, 10.0f, Rgb(0x2E3A4F), 1.0f);
-      d.Text(L"系统代理绕过说明", tx + 16.0f, ty + 10.0f, tw - 32.0f, 22.0f, W(theme::TEXT), d.Px(12), 600, 0, 2);
-      d.TextWrapped(L"写入 Windows 系统代理的「对于下列字符开头的地址不使用代理服务器」列表，用分号分隔；命中的地址直连、不走代理。", tx + 16.0f,
+      d.Text(i18n::T("settings.bypass_tip_title"), tx + 16.0f, ty + 10.0f, tw - 32.0f, 22.0f, W(theme::TEXT), d.Px(12), 600, 0, 2);
+      d.TextWrapped(i18n::T("settings.bypass_tip_1"), tx + 16.0f,
                     ty + 38.0f, tw - 32.0f, 46.0f, W(theme::MUTED), d.Px(10));
-      d.TextWrapped(L"常用值：<local> 本地地址；localhost；127.*；10.*；172.16.*；192.168.*；169.254.*（内网/局域网）。修改后需重新开启系统代理生效。",
+      d.TextWrapped(i18n::T("settings.bypass_tip_2"),
                     tx + 16.0f, ty + 84.0f, tw - 32.0f, 46.0f, W(theme::MUTED), d.Px(10));
-      d.Text(L"点击任意处关闭", tx + 16.0f, ty + th - 24.0f, tw - 32.0f, 18.0f, W(theme::DIM), d.Px(10), 400, 0, 2);
+      d.Text(i18n::T("settings.tip_close"), tx + 16.0f, ty + th - 24.0f, tw - 32.0f, 18.0f, W(theme::DIM), d.Px(10), 400, 0, 2);
     }
 
     if (confirmSvc_ != 0) {
       if (confirmSvc_ == 1) {
-        DrawModal(d, env, L"安装服务",
-                  L"将安装 Windows 服务「Clash Verge Native Service」，安装过程需要管理员权限。安装后即可开启 TUN 模式。",
-                  L"取消", L"安装", false, hits_, 30, 31);
+        DrawModal(d, env, i18n::T("settings.install_svc_title"), i18n::T("settings.install_svc_body"), i18n::T("common.cancel"),
+                  i18n::T("settings.install_btn"), false, hits_, kHitModalCancel, kHitModalOk);
       } else {
-        DrawModal(d, env, L"卸载服务", L"卸载服务会先停止正在运行的核心，并关闭 TUN 模式。确定继续吗？", L"取消", L"卸载",
-                  true, hits_, 30, 31);
+        DrawModal(d, env, i18n::T("settings.uninstall_svc_title"), i18n::T("settings.uninstall_svc_body"), i18n::T("common.cancel"),
+                  i18n::T("settings.uninstall_btn"), true, hits_, kHitModalCancel, kHitModalOk);
       }
     }
   }
@@ -417,8 +536,8 @@ class SettingsPage : public Page {
     const int id = HitAt(x, y);
     AppController& app = AppController::Instance();
     if (confirmSvc_ != 0) {
-      if (id == 30) { confirmSvc_ = 0; return true; }
-      if (id == 31) {
+      if (id == kHitModalCancel) { confirmSvc_ = 0; return true; }
+      if (id == kHitModalOk) {
         if (confirmSvc_ == 1) app.InstallService();
         else app.UninstallService();
         confirmSvc_ = 0;
@@ -431,13 +550,18 @@ class SettingsPage : public Page {
       bypassTip_ = false;
       return true;
     }
-    if (id == 40) { stackTip_ = true; bypassTip_ = false; return true; }
-    if (id == 41) { bypassTip_ = true; stackTip_ = false; return true; }
-    if (id == 42) { app.CheckCoreUpdate(true); return true; }
-    if (id == 43) { app.DownloadCoreUpdate(); return true; }
-    if (id == 44) { app.InstallCoreUpdate(); return true; }
-    if (id == 45) { app.CheckGeoUpdate(true); return true; }
-    if (id == 46) { app.UpdateGeoData(); return true; }
+    if (id >= kHitAboutLinkBase && id < kHitAboutLinkBase + 16) {
+      const wchar_t* url = AboutLinkUrl(id - kHitAboutLinkBase);
+      if (url) ShellExecuteW(nullptr, L"open", url, nullptr, nullptr, SW_SHOWNORMAL);
+      return true;
+    }
+    if (id == kHitTunTip) { stackTip_ = true; bypassTip_ = false; return true; }
+    if (id == kHitBypassTip) { bypassTip_ = true; stackTip_ = false; return true; }
+    if (id == kHitCoreCheck) { app.CheckCoreUpdate(true); return true; }
+    if (id == kHitCoreDownload) { app.DownloadCoreUpdate(); return true; }
+    if (id == kHitCoreInstall) { app.InstallCoreUpdate(); return true; }
+    if (id == kHitGeoCheck) { app.CheckGeoUpdate(true); return true; }
+    if (id == kHitGeoUpdate) { app.UpdateGeoData(); return true; }
     if (sb_.HitTrack(x, y)) {
       sbDrag_ = true;
       sbGrab_ = sb_.HitThumb(x, y) ? (y - sb_.thumb.y) : sb_.thumb.h * 0.5f;
@@ -450,45 +574,53 @@ class SettingsPage : public Page {
       focus_ = 0;
       return false;
     }
-    if (id == 10) { focus_ = 1; return true; }
-    if (id == 12) { focus_ = 2; return true; }
-    if (id == 11 || id == 16 || id == 17 || id == 23) {
+    if (id == kHitPortInput) { focus_ = 1; return true; }
+    if (id == kHitBypassInput) { focus_ = 2; return true; }
+    if (id == kHitAllowLan || id == kHitAutoLaunch || id == kHitSilentStart || id == kHitDedup) {
       if (focus_ == 1) SubmitPort();
       else if (focus_ == 2) SubmitBypass();
       focus_ = 0;
       AppSnapshot s = app.Snapshot();
       Settings ns = s.settings;
-      if (id == 11) ns.allow_lan = !ns.allow_lan;
-      else if (id == 16) ns.auto_launch = !ns.auto_launch;
-      else if (id == 17) ns.silent_start = !ns.silent_start;
+      if (id == kHitAllowLan) ns.allow_lan = !ns.allow_lan;
+      else if (id == kHitAutoLaunch) ns.auto_launch = !ns.auto_launch;
+      else if (id == kHitSilentStart) ns.silent_start = !ns.silent_start;
       else ns.dedup_group = !ns.dedup_group;
       app.ApplySettings(ns);
       return true;
     }
-    if (id >= 13 && id <= 15) {
+    if (id >= kHitTunStackBase && id < kHitTunStackBase + 3) {
       AppSnapshot s = app.Snapshot();
       Settings ns = s.settings;
-      ns.tun_stack = id == 13 ? L"system" : (id == 14 ? L"gvisor" : L"mixed");
+      ns.tun_stack = id == kHitTunStackBase ? L"system" : (id == kHitTunStackBase + 1 ? L"gvisor" : L"mixed");
       app.ApplySettings(ns);
       return true;
     }
-    if (id == 21 || id == 22) {
+    if (id == kHitSysProxyRow || id == kHitTunRow) {
       if (focus_ == 1) SubmitPort();
       else if (focus_ == 2) SubmitBypass();
       focus_ = 0;
       const AppSnapshot s = app.Snapshot();
-      if (id == 21) app.SetSystemProxy(!s.system_proxy);
+      if (id == kHitSysProxyRow) app.SetSystemProxy(!s.system_proxy);
       else app.SetTun(!s.tun);
       return true;
     }
-    if (id == 18) { confirmSvc_ = 1; return true; }
-    if (id == 19) { confirmSvc_ = 2; return true; }
-    if (id == 20) {
+    if (id == kHitSvcInstall) { confirmSvc_ = 1; return true; }
+    if (id == kHitSvcUninstall) { confirmSvc_ = 2; return true; }
+    if (id == kHitOpenDataDir) {
       const AppSnapshot s = app.Snapshot();
       ShellExecuteW(nullptr, L"open", s.data_dir.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
       return true;
     }
-    if (id >= 900000) { app.DismissNotice(id - 900000); return true; }
+    if (id == kHitLangZh || id == kHitLangEn) {
+      const AppSnapshot s = app.Snapshot();
+      Settings ns = s.settings;
+      ns.language = (id == kHitLangZh) ? L"zh-CN" : L"en-US";
+      app.ApplySettings(ns);
+      if (cb_.invalidate) cb_.invalidate();
+      return true;
+    }
+    if (id >= kHitNoticeBase) { app.DismissNotice(id - kHitNoticeBase); return true; }
     if (focus_ == 1) SubmitPort();
     else if (focus_ == 2) SubmitBypass();
     focus_ = 0;
@@ -517,6 +649,8 @@ class SettingsPage : public Page {
     scroll_ = std::clamp(scroll_ - delta / 120.0f * 60.0f, 0.0f, maxScroll_);
     return scroll_ != before;
   }
+
+  bool HandAt(float x, float y) const override { return HitAt(x, y) != 0; }
 
   bool OnKey(unsigned vk, wchar_t ch) override {
     if (focus_ == 0) return false;
@@ -548,7 +682,7 @@ class SettingsPage : public Page {
     wchar_t* end = nullptr;
     const long v = wcstol(portText_.c_str(), &end, 10);
     if (end == portText_.c_str() || v < 1 || v > 65535) {
-      errText_ = L"端口需为 1–65535";
+      errText_ = i18n::T("settings.port_invalid");
       return;
     }
     errText_.clear();
@@ -597,4 +731,4 @@ int hover_ = 0;
 
 std::unique_ptr<Page> CreateSettingsPage(PageCallbacks cb) { return std::make_unique<SettingsPage>(std::move(cb)); }
 
-}  // namespace cvn::ui
+}  // namespace cvs::ui

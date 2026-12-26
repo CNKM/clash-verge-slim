@@ -1,11 +1,12 @@
-﻿// Clash Verge Native · 代理页（U01，按 D01 规格）
+﻿// Clash Verge Slim · 代理页（U01，按 D01 规格）
 #include <algorithm>
 #include <climits>
 #include <utility>
 
+#include "core/i18n.h"
 #include "ui/pages/pages_common.h"
 
-namespace cvn::ui {
+namespace cvs::ui {
 
 namespace {
 
@@ -31,7 +32,7 @@ class ProxiesPage : public Page {
     sb_ = ScrollBarGeom{};
     if (!env.ds) return;
     CanvasDrawingSession ds = *env.ds;
-    cvn::ui::Draw d(ds, DeviceFromSession(ds), env.fontScale, env.w, env.h);
+    cvs::ui::Draw d(ds, DeviceFromSession(ds), env.fontScale, env.w, env.h);
     const AppSnapshot s = AppController::Instance().Snapshot();
     const float cw = env.w;
     // 导入/切换订阅后：分组芯片回到第一个分组
@@ -42,15 +43,15 @@ class ProxiesPage : public Page {
       chipFirst_ = 0;
     }
 
-    d.Text(L"代理", env.x, env.y, 120.0f, 30.0f, W(theme::TEXT), d.Px(20), 600, 0, 2);
+    d.Text(i18n::T("proxies.title"), env.x, env.y, 120.0f, 30.0f, W(theme::TEXT), d.Px(20), 600, 0, 2);
 
     // 右上：搜索框 + 测速当前组
     const RectF btnTest{ env.x + cw - 96.0f, env.y + 2.0f, 96.0f, 30.0f };
     const RectF searchR{ btnTest.x - 8.0f - 200.0f, env.y + 2.0f, 200.0f, 30.0f };
-    DrawInputBox(d, searchR, search_, L"搜索节点…", searchFocus_);
+    DrawInputBox(d, searchR, search_, i18n::T("proxies.search_placeholder"), searchFocus_);
     hits_.push_back({ searchR, 11 });
     const bool groupTesting = !s.testing_group.empty();
-    DrawButton(d, btnTest, groupTesting ? L"正在测试…" : L"测速当前组", 1, hover_ == 12,
+    DrawButton(d, btnTest, groupTesting ? i18n::T("proxies.testing") : i18n::T("proxies.test_group"), 1, hover_ == 12,
                !(s.core_state == CoreState::Running) || groupTesting);
     if (!groupTesting) hits_.push_back({ btnTest, 12 });
 
@@ -62,20 +63,20 @@ class ProxiesPage : public Page {
 
     if (s.core_state != CoreState::Running) {
       DrawCard(d, env.x, y, cw, 84.0f);
-      d.Text(L"核心未运行，无法读取代理列表", env.x + 20.0f, y + 14.0f, cw - 140.0f, 26.0f, W(theme::AMBER), d.Px(13),
+      d.Text(i18n::T("proxies.core_not_running"), env.x + 20.0f, y + 14.0f, cw - 140.0f, 26.0f, W(theme::AMBER), d.Px(13),
              600, 0, 2);
-      d.Text(L"启动核心后这里会显示代理分组与节点", env.x + 20.0f, y + 44.0f, cw - 140.0f, 22.0f, W(theme::MUTED),
+      d.Text(i18n::T("proxies.core_not_running_hint"), env.x + 20.0f, y + 44.0f, cw - 140.0f, 22.0f, W(theme::MUTED),
              d.Px(11), 400, 0, 2);
       const RectF br{ env.x + cw - 16.0f - 96.0f, y + 26.0f, 96.0f, 34.0f };
-      DrawButton(d, br, L"启动核心", 0, hover_ == 40, false);
+      DrawButton(d, br, i18n::T("proxies.start_core"), 0, hover_ == 40, false);
       hits_.push_back({ br, 40 });
       return;
     }
 
     if (s.groups.empty()) {
       DrawCard(d, env.x, y, cw, 120.0f);
-      d.Text(L"暂无代理分组", env.x, y + 34.0f, cw, 24.0f, W(theme::MUTED), d.Px(14), 600, 2, 2);
-      d.Text(L"请先在「订阅」页导入订阅并启动核心", env.x, y + 64.0f, cw, 20.0f, W(theme::DIM), d.Px(11), 400, 2, 2);
+      d.Text(i18n::T("proxies.empty_title"), env.x, y + 34.0f, cw, 24.0f, W(theme::MUTED), d.Px(14), 600, 2, 2);
+      d.Text(i18n::T("proxies.empty_hint"), env.x, y + 64.0f, cw, 20.0f, W(theme::DIM), d.Px(11), 400, 2, 2);
       return;
     }
 
@@ -148,7 +149,7 @@ class ProxiesPage : public Page {
 
     // ---- 分组信息行 ----
     {
-      const std::wstring info = L"当前：" + g.name + L" · " + g.type + L" · 已选：" + (g.now.empty() ? L"—" : g.now);
+      const std::wstring info = i18n::TF("proxies.info", { g.name, g.type, g.now.empty() ? std::wstring(L"—") : g.now });
       if (ElideRight(info, cw, d.Px(11), 400) != info) tips_.push_back({ env.x, y, cw, 20.0f, info });
       d.Text(ElideRight(info, cw, d.Px(11), 400), env.x, y, cw, 20.0f, W(theme::MUTED), d.Px(11), 400, 0, 2);
       y += 26.0f;
@@ -178,8 +179,8 @@ class ProxiesPage : public Page {
 
     DrawCard(d, env.x, listTop, cw, listH);
     if (rows.empty()) {
-      d.Text(L"没有匹配的节点", env.x, listTop + listH * 0.5f - 22.0f, cw, 22.0f, W(theme::MUTED), d.Px(13), 600, 2, 2);
-      d.Text(L"换个关键字试试", env.x, listTop + listH * 0.5f + 4.0f, cw, 18.0f, W(theme::DIM), d.Px(11), 400, 2, 2);
+      d.Text(i18n::T("proxies.no_match_title"), env.x, listTop + listH * 0.5f - 22.0f, cw, 22.0f, W(theme::MUTED), d.Px(13), 600, 2, 2);
+      d.Text(i18n::T("proxies.no_match_hint"), env.x, listTop + listH * 0.5f + 4.0f, cw, 18.0f, W(theme::DIM), d.Px(11), 400, 2, 2);
       return;
     }
 
@@ -219,7 +220,7 @@ class ProxiesPage : public Page {
       if (dit != s.delays.end()) delay = dit->second;
       std::wstring dtext = L"—";
       WinColor dcol = W(theme::DIM);
-      if (delay == -1) { dtext = L"超时"; dcol = W(theme::RED); }
+      if (delay == -1) { dtext = i18n::T("proxies.timeout"); dcol = W(theme::RED); }
       else if (delay > 0) {
         dtext = std::to_wstring(delay) + L" ms";
         dcol = delay < 150 ? W(theme::GREEN) : (delay < 400 ? W(theme::AMBER) : W(theme::RED));
@@ -229,7 +230,7 @@ class ProxiesPage : public Page {
       d.Text(dtext, pillX, ry + 11.0f, 60.0f, 22.0f, dcol, px11, 400, 2, 2);
       // 测速按钮
       const RectF tr{ env.x + cw - 88.0f, ry + 9.0f, 62.0f, 26.0f };
-      DrawButton(d, tr, L"测速", 3, hover_ == 300 + static_cast<int>(rows[k]), false);
+      DrawButton(d, tr, i18n::T("proxies.test"), 3, hover_ == 300 + static_cast<int>(rows[k]), false);
       // 命中区裁剪到列表视口；先入整行、后入测速按钮（后入优先），点测速不再被整行吞掉
       const float hy0 = std::max(ry, listTop);
       const float hy1 = std::min(ry + rowH, listBottom);
@@ -291,7 +292,7 @@ class ProxiesPage : public Page {
         const size_t ni = static_cast<size_t>(id - 200);
         if (ni < g.nodes.size()) {
           if (!g.selectable) {
-            app.Notify(2, L"该分组为自动选择，无法手动切换");
+            app.Notify(2, i18n::T("proxies.auto_group_locked"));
           } else {
             app.SelectProxy(g.name, g.nodes[ni].name);
           }
@@ -382,4 +383,4 @@ class ProxiesPage : public Page {
 
 std::unique_ptr<Page> CreateProxiesPage(PageCallbacks cb) { return std::make_unique<ProxiesPage>(std::move(cb)); }
 
-}  // namespace cvn::ui
+}  // namespace cvs::ui

@@ -1,10 +1,10 @@
-// Clash Verge Native · 服务管道客户端（A01）：与 verge-svc.exe 的命名管道 IPC
+// Clash Verge Slim · 服务管道客户端（A01）：与 verge-svc.exe 的命名管道 IPC
 #pragma once
 #include <string>
 
 #include "core/mihomo_client.h"
 
-namespace cvn {
+namespace cvs {
 
 struct ServiceStatusInfo {
   bool running = false;
@@ -32,4 +32,4 @@ class ServiceClient {
   static ApiResult Uninstall(const std::wstring& svc_exe_path);
 };
 
-}  // namespace cvn
+}  // namespace cvs

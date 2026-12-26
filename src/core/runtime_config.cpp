@@ -1,4 +1,4 @@
-// Clash Verge Native — 运行时配置生成
+// Clash Verge Slim — 运行时配置生成
 #include "core/runtime_config.h"
 
 #ifndef WIN32_LEAN_AND_MEAN
@@ -14,7 +14,7 @@
 #include "core/node_filter.h"
 #include "core/yaml_util.h"
 
-namespace cvn {
+namespace cvs {
 
 const wchar_t* kDedupGroupName = L"去重节点";
 
@@ -157,4 +157,4 @@ RuntimeResult buildRuntimeConfig(const Settings& s, const Profiles& p, const std
     return r;
 }
 
-}  // namespace cvn
+}  // namespace cvs

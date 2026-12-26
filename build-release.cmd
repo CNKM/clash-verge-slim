@@ -30,7 +30,7 @@ cl /nologo /O2 /MT /GL /DNDEBUG /EHsc /utf-8 /std:c++20 /DUNICODE /D_UNICODE /W3
   /I src /I src\third_party\yaml-cpp\include ^
   /Fobuild\obj-release\ /Fdbuild\obj-release\ ^
   !SRCS! build\obj-release\app.res ^
-  /link /LTCG /OPT:REF /OPT:ICF /SUBSYSTEM:WINDOWS /OUT:build\release\ClashVergeNative.exe /IMPLIB:build\obj-release\ClashVergeNative.lib ^
+  /link /LTCG /OPT:REF /OPT:ICF /SUBSYSTEM:WINDOWS /OUT:build\release\ClashVergeSlim.exe /IMPLIB:build\obj-release\ClashVergeSlim.lib ^
   d3d11.lib dxgi.lib dcomp.lib d2d1.lib dwrite.lib uuid.lib ole32.lib oleaut32.lib ^
   shcore.lib shell32.lib advapi32.lib user32.lib gdi32.lib winhttp.lib wininet.lib bcrypt.lib ^
   windowscodecs.lib ws2_32.lib comdlg32.lib
@@ -43,5 +43,9 @@ cl /nologo /O2 /MT /GL /DNDEBUG /EHsc /utf-8 /std:c++20 /DUNICODE /D_UNICODE /W3
   advapi32.lib user32.lib shell32.lib kernel32.lib
 if errorlevel 1 exit /b 1
 
-echo built build\release\ClashVergeNative.exe
+if exist "data\language" (
+  if not exist "build\release\data\language" mkdir "build\release\data\language"
+  copy /y "data\language\*.json" "build\release\data\language\" >nul
+)
+echo built build\release\ClashVergeSlim.exe
 echo built build\release\verge-svc.exe

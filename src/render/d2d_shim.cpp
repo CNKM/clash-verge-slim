@@ -1,4 +1,4 @@
-// Clash Verge Native · 原生 Direct2D / DirectWrite 渲染兼容层实现
+// Clash Verge Slim · 原生 Direct2D / DirectWrite 渲染兼容层实现
 // 语义尽量对齐 Win2D 1.28.3（见 third_party/win2d-src）：文字对齐/换行/裁剪、圆弧参数、颜色分段等。
 #include "d2d_shim.h"
 
@@ -6,7 +6,7 @@
 #include <cmath>
 #include <cfloat>
 
-using cvn_shim::ComPtr;
+using cvs_shim::ComPtr;
 
 namespace {
 
@@ -437,8 +437,8 @@ CanvasLayer CanvasDrawingSession::CreateLayer(float opacity, const winrt::Window
 // ---------------------------------------------------------------------------
 // CanvasSwapChain
 // ---------------------------------------------------------------------------
-CanvasSwapChain::CanvasSwapChain(std::shared_ptr<DeviceState> dev, cvn_shim::ComPtr<IDXGISwapChain1> sc,
-                                 cvn_shim::ComPtr<ID2D1Bitmap1> target)
+CanvasSwapChain::CanvasSwapChain(std::shared_ptr<DeviceState> dev, cvs_shim::ComPtr<IDXGISwapChain1> sc,
+                                 cvs_shim::ComPtr<ID2D1Bitmap1> target)
     : st_(std::move(dev)), sc_(std::move(sc)), target_(std::move(target)) {}
 
 CanvasDrawingSession CanvasSwapChain::CreateDrawingSession(winrt::Windows::UI::Color clearColor) {

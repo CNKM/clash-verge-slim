@@ -5,7 +5,7 @@
 #include <vector>
 #include "third_party/nlohmann/json.hpp"
 
-namespace cvnsvc {
+namespace cvssvc {
 namespace {
 
 bool ReadExact(HANDLE h, void* buf, DWORD n) {
@@ -142,7 +142,7 @@ std::string IpcServer::HandleRequest(const std::string& body, bool& shutdownRequ
     std::wstring err;
     if (cmd == "ping") {
         resp["ok"] = true;
-        resp["data"]["service"] = "Clash Verge Native Service";
+        resp["data"]["service"] = "Clash Verge Slim Service";
         resp["data"]["version"] = WideToUtf8(kVersion);
         resp["data"]["mode"] = console_ ? "console" : "service";
     } else if (cmd == "stage") {
@@ -206,4 +206,4 @@ std::string IpcServer::HandleRequest(const std::string& body, bool& shutdownRequ
     return DumpJson(resp);
 }
 
-}  // namespace cvnsvc
+}  // namespace cvssvc

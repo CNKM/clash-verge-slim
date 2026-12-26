@@ -17,7 +17,7 @@
 
 #include "d2d_shim.h"
 
-namespace cvn {
+namespace cvs {
 
 struct DpiInfo {
   float systemScale = 1.0f;  // 实际系统缩放（DPI/96）
@@ -83,4 +83,4 @@ class RenderHost {
   winrt::Microsoft::Graphics::Canvas::CanvasSwapChain canvasSwapChain_;
 };
 
-}  // namespace cvn
+}  // namespace cvs

@@ -4,7 +4,7 @@
 #include <cwctype>
 #include <vector>
 
-namespace cvnsvc {
+namespace cvssvc {
 
 std::string WideToUtf8(const std::wstring& w) {
     if (w.empty()) return {};
@@ -152,4 +152,4 @@ bool DirExistsW(const std::wstring& p) {
     return attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY) != 0;
 }
 
-}  // namespace cvnsvc
+}  // namespace cvssvc

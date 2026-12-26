@@ -23,7 +23,7 @@ if (-not $SkipBuild) {
 }
 
 $required = @(
-  (Join-Path $rel 'ClashVergeNative.exe'),
+  (Join-Path $rel 'ClashVergeSlim.exe'),
   (Join-Path $rel 'verge-svc.exe'),
   (Join-Path $root 'build\verge-mihomo.exe'),
   (Join-Path $root 'LICENSE'),
@@ -33,18 +33,20 @@ $required = @(
   (Join-Path $root "resources\geo\Country.mmdb"),
   (Join-Path $root "resources\geo\geoip.dat"),
   (Join-Path $root "resources\geo\geosite.dat"),
-  (Join-Path $root "resources\geo\ASN.mmdb")
+  (Join-Path $root "resources\geo\ASN.mmdb"),
+  (Join-Path $root "data\language\zh-CN.json"),
+  (Join-Path $root "data\language\en-US.json")
 )
 foreach ($f in $required) {
   if (-not (Test-Path $f)) { throw "missing release input: $f" }
 }
 
-$stageName = "clash-verge-native-v$Version-win64"
+$stageName = "clash-verge-slim-v$Version-win64"
 $stage = Join-Path $dist $stageName
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $stage | Out-Null
 
-Copy-Item (Join-Path $rel 'ClashVergeNative.exe') $stage
+Copy-Item (Join-Path $rel 'ClashVergeSlim.exe') $stage
 Copy-Item (Join-Path $rel 'verge-svc.exe') $stage
 Copy-Item (Join-Path $root 'build\verge-mihomo.exe') $stage
 Copy-Item (Join-Path $root 'LICENSE') $stage
@@ -55,6 +57,8 @@ New-Item -ItemType Directory -Force -Path (Join-Path $stage 'data') | Out-Null
 foreach ($g in 'Country.mmdb','geoip.dat','geosite.dat','ASN.mmdb') {
   Copy-Item (Join-Path $root "resources\geo\$g") (Join-Path $stage 'data')
 }
+New-Item -ItemType Directory -Force -Path (Join-Path $stage 'data\language') | Out-Null
+Copy-Item (Join-Path $root "data\language\*.json") (Join-Path $stage 'data\language')
 
 $zip = Join-Path $dist "$stageName.zip"
 if (Test-Path $zip) { Remove-Item $zip -Force }

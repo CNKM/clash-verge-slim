@@ -5,7 +5,7 @@
 #include <cstdio>
 #include <thread>
 
-namespace cvnsvc {
+namespace cvssvc {
 namespace {
 
 SERVICE_STATUS_HANDLE g_statusHandle = nullptr;
@@ -188,4 +188,4 @@ int UninstallService() {
     return ok ? 0 : 1;
 }
 
-}  // namespace cvnsvc
+}  // namespace cvssvc

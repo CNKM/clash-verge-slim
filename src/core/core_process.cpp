@@ -14,7 +14,7 @@
 #include "core_process.h"
 #include "mihomo_client.h"
 
-namespace cvn {
+namespace cvs {
 namespace {
 
 std::string W2U8(const std::wstring& s) {
@@ -215,4 +215,4 @@ bool IsTcpPortListening(int port) {
     return listening;
 }
 
-}  // namespace cvn
+}  // namespace cvs

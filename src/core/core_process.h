@@ -2,7 +2,7 @@
 #include <string>
 #include <windows.h>
 
-namespace cvn {
+namespace cvs {
 
 struct ProcessStartResult {
     bool ok = false;
@@ -41,4 +41,4 @@ private:
 // Read-only helper: true if something is accepting TCP connections on 127.0.0.1:port.
 bool IsTcpPortListening(int port);
 
-}  // namespace cvn
+}  // namespace cvs

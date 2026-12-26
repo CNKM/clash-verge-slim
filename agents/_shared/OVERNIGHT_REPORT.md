@@ -5,10 +5,10 @@
 ## 一、结论
 
 - **Wave 2 全部完成**：A01 AppController、U01 四页 UI、主窗集成、离屏截图修复、T01 端到端测试、P01 发布工程。
-- 最终 debug 构建：`build\ClashVergeNative.exe`（1,170,944 B 级），`build\verge-svc.exe` 未改动。
+- 最终 debug 构建：`build\ClashVergeSlim.exe`（1,170,944 B 级），`build\verge-svc.exe` 未改动。
 - `tests\T01\run_e2e.cmd` → **ALL PASS（21/21）**；四页 `--uitest` 截图已用图像识别逐页核验通过。
 - 未执行：`build-release.cmd`、release 打包、GitHub 上传（等用户明确说“发布”）；`verge-svc.exe --install`、TUN 真机（Wave 3，需用户在场与 UAC）。
-- 系统状态：未安装服务；未改系统代理（沙箱 `system_proxy: false`）；无残留 `ClashVergeNative` / `verge-mihomo` / `verge-svc` 进程；测试端口 17897/19097 已释放。
+- 系统状态：未安装服务；未改系统代理（沙箱 `system_proxy: false`）；无残留 `ClashVergeSlim` / `verge-mihomo` / `verge-svc` 进程；测试端口 17897/19097 已释放。
 
 ## 二、完成内容
 
@@ -43,8 +43,8 @@
 - 结果：**ALL PASS 21/21**（uitest 4.1s、selftest 3.0s）；报告见 `tests\T01\REPORT.md`。
 
 ### 6. 发布工程（P01，未执行）
-- `build-release.cmd`：release 构建（`/O2 /MT /GL /DNDEBUG /LTCG`）→ `build\release\ClashVergeNative.exe` + `verge-svc.exe`。
-- `packaging\stage-release.ps1`：校验输入 → 暂存 `dist\clash-verge-native-v0.1.0-win64\` → `Compress-Archive` 出 zip → 打印 SHA-256。
+- `build-release.cmd`：release 构建（`/O2 /MT /GL /DNDEBUG /LTCG`）→ `build\release\ClashVergeSlim.exe` + `verge-svc.exe`。
+- `packaging\stage-release.ps1`：校验输入 → 暂存 `dist\clash-verge-slim-v0.1.0-win64\` → `Compress-Archive` 出 zip → 打印 SHA-256。
 - `packaging\publish-github.ps1`：GitHub REST API 建 release + 上传资产（仅生成不执行；需 `GITHUB_TOKEN`，可带 `-Proxy http://127.0.0.1:7897`）。
 - `NOTICE`：clash-verge-rev / mihomo（GPL-3.0）、yaml-cpp / nlohmann-json（MIT）声明与非官方衍生说明。
 - `docs\RELEASE_NOTES-v0.1.0.md`：发布说明草稿；`README.md` 已更新到 Wave 2 状态。
@@ -61,7 +61,7 @@
 
 ## 四、待用户事项
 
-1. **人工交互验证**（建议）：启动 `build\ClashVergeNative.exe`（可用 `CVN_APP_DIR` 指向沙箱），检查托盘菜单、窗口拖动/缩放、弹窗（删除订阅/安装服务确认）、文本输入（搜索/端口/绕过/订阅 URL）、文件选择对话框、关闭到托盘与托盘退出。
+1. **人工交互验证**（建议）：启动 `build\ClashVergeSlim.exe`（可用 `CVS_APP_DIR` 指向沙箱），检查托盘菜单、窗口拖动/缩放、弹窗（删除订阅/安装服务确认）、文本输入（搜索/端口/绕过/订阅 URL）、文件选择对话框、关闭到托盘与托盘退出。
 2. **Wave 3 TUN 真机**（需用户在場/UAC）：
    - `build\verge-svc.exe --install`（管理员）→ 设置页显示“已安装” → 主页开 TUN → 验证出口 IP/流量 → 关 TUN → 卸载服务。
    - 验证点：SYSTEM 服务跑核心写用户数据目录 ACL、wintun 是否内嵌于 `verge-mihomo.exe`、`tun.stack` 值（关闭时 mihomo 返回 "Mips"）。
@@ -80,10 +80,10 @@
 关机前检查（2026-12-25 00:41）：
 
 - `background_task op=list`：0 个任务；
-- 项目进程：无 `ClashVergeNative` / `verge-mihomo` / `verge-svc` / `cl.exe` 残留；
+- 项目进程：无 `ClashVergeSlim` / `verge-mihomo` / `verge-svc` / `cl.exe` 残留；
 - 测试端口 17897 / 19097 未监听；7897 未监听；
 - 系统代理：`ProxyEnable=0`（未被修改）；服务未安装；
-- `F:\VAI\home` 非 temp 目录最近 6 分钟只有本会话写入（clash-verge-native）；
+- `F:\VAI\home` 非 temp 目录最近 6 分钟只有本会话写入（clash-verge-slim）；
 - **但**：检测到 3 个 `vcolco-ai` 进程（core 11988 + 两个 `--start-home` 窗口 1204@22:27、2884@23:12:48）与 1 个 `vcolco-host`；其中另一会话进程 2884 在 10~20 秒采样中持续占用约 7% CPU（1204 约 2%），WebView2 子进程亦有明显 CPU 活动，无法确认其他会话已空闲。
 
 按用户要求“检测其他 Session，都没有动着再关机”，**本次不执行自动关机**，机器保持开机，等待用户醒后确认。若用户确认其他会话已结束，可手动关机或让助手再执行。

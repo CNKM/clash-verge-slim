@@ -1,5 +1,5 @@
 #pragma once
-// Clash Verge Native — 内置节点过滤（替代上游 JS 覆写脚本的假节点过滤）
+// Clash Verge Slim — 内置节点过滤（替代上游 JS 覆写脚本的假节点过滤）
 #include <string>
 #include <vector>
 
@@ -7,7 +7,7 @@
 
 #include "core/settings.h"
 
-namespace cvn {
+namespace cvs {
 
 // 规则匹配（名称/服务器均按 ASCII 大小写不敏感比较；中文按原文）。
 bool nodeMatchesRule(const FilterRule& rule, const std::wstring& name, const std::wstring& server);
@@ -16,4 +16,4 @@ bool nodeMatchesRule(const FilterRule& rule, const std::wstring& name, const std
 // 返回剔除的 proxy 数量。config 非 map 或无 proxies 时返回 0。
 int applyNodeFilter(YAML::Node& config, const std::vector<FilterRule>& rules);
 
-}  // namespace cvn
+}  // namespace cvs

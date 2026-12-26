@@ -1,4 +1,4 @@
-// Clash Verge Native · 服务管道客户端实现
+// Clash Verge Slim · 服务管道客户端实现
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -14,12 +14,12 @@
 #include "core/yaml_util.h"
 #include "third_party/nlohmann/json.hpp"
 
-namespace cvn {
+namespace cvs {
 
 namespace {
 
-constexpr wchar_t kPipeName[] = L"\\\\.\\pipe\\clash-verge-native-svc";
-constexpr wchar_t kServiceName[] = L"ClashVergeNativeSvc";
+constexpr wchar_t kPipeName[] = L"\\\\.\\pipe\\clash-verge-slim-svc";
+constexpr wchar_t kServiceName[] = L"ClashVergeSlimSvc";
 
 bool WriteAll(HANDLE h, const void* data, DWORD len) {
   const char* p = static_cast<const char*>(data);
@@ -185,4 +185,4 @@ ApiResult ServiceClient::Uninstall(const std::wstring& svc_exe_path) {
   return RunElevated(svc_exe_path, L"--uninstall");
 }
 
-}  // namespace cvn
+}  // namespace cvs

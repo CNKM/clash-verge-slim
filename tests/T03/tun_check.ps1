@@ -3,17 +3,17 @@
   [string]$Phase = 'precheck',
   [string]$Sandbox = 'F:\VAI\home\temp\clash-verge-plan\sandbox-A01'
 )
-# Clash Verge Native — Wave 3 TUN 真机检查脚本
+# Clash Verge Slim — Wave 3 TUN 真机检查脚本
 # 用法：tests\T03\run_tun_check.cmd <precheck|install|status|pipe|uninstall|exitip|adapters|all>
 #   precheck / status / pipe / exitip / adapters：只读，无需管理员
 #   install / uninstall：需要管理员（会触发 UAC 或需在提升的 PowerShell 中运行）
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $svcExe = Join-Path $root 'build\verge-svc.exe'
-$appExe = Join-Path $root 'build\ClashVergeNative.exe'
+$appExe = Join-Path $root 'build\ClashVergeSlim.exe'
 $coreExe = Join-Path $root 'build\verge-mihomo.exe'
-$svcName = 'ClashVergeNativeSvc'
-$pipeName = 'clash-verge-native-svc'
+$svcName = 'ClashVergeSlimSvc'
+$pipeName = 'clash-verge-slim-svc'
 
 function Test-Admin {
   $id = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -94,7 +94,7 @@ function Show-Precheck {
     if (Test-Path $Sandbox) { "  geo $g : $(Test-Path (Join-Path $Sandbox $g))" }
   }
   "exit ip         : $(Show-ExitIp)"
-  $procs = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match '^(ClashVergeNative|verge-mihomo|verge-svc)$' })
+  $procs = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match '^(ClashVergeSlim|verge-mihomo|verge-svc)$' })
   "procs           : $($procs.Count)"
 }
 

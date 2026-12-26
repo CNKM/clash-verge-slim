@@ -25,5 +25,5 @@
 
 ## 验收
 - 测试全 PASS；`output.md` 写：最终 API（头文件签名）、settings/profiles 字段表、runtime 覆盖键表 + 示例片段、过滤语义、订阅解析口径、接口变更请求、待确认项。
-- 约束：不写 UI / controller / process / sysproxy；不改 build.cmd；不碰现有配置；沙箱 `CVN_APP_DIR=F:\VAI\home\temp\clash-verge-plan\sandbox-C01`。
+- 约束：不写 UI / controller / process / sysproxy；不改 build.cmd；不碰现有配置；沙箱 `CVS_APP_DIR=F:\VAI\home\temp\clash-verge-plan\sandbox-C01`。
 - 回执：`agents\inbox\C01.report.md`。

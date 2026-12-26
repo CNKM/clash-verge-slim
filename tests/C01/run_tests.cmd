@@ -20,6 +20,6 @@ cl /nologo /O2 /MT /EHsc /utf-8 /std:c++20 /DUNICODE /D_UNICODE /DYAML_CPP_STATI
   /link /SUBSYSTEM:CONSOLE /OUT:build\tests\C01\c01_tests.exe winhttp.lib bcrypt.lib
 if errorlevel 1 exit /b 1
 
-set "CVN_APP_DIR=F:\VAI\home\temp\clash-verge-plan\sandbox-C01"
-if not exist "%CVN_APP_DIR%" mkdir "%CVN_APP_DIR%"
+set "CVS_APP_DIR=F:\VAI\home\temp\clash-verge-plan\sandbox-C01"
+if not exist "%CVS_APP_DIR%" mkdir "%CVS_APP_DIR%"
 build\tests\C01\c01_tests.exe

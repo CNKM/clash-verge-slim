@@ -1,7 +1,8 @@
-// Clash Verge Native · 主窗口实现（无边框自绘 + 4 项导航占位 + 托盘 + --selftest）
+// Clash Verge Slim · 主窗口实现（无边框自绘 + 4 项导航占位 + 托盘 + --selftest）
 #include "main_window.h"
 
 #include "core/app_controller.h"
+#include "core/i18n.h"
 #include "ui/main/toast_window.h"
 #include "ui/pages/pages_common.h"
 
@@ -22,7 +23,7 @@
 #define GET_Y_LPARAM(lp) (static_cast<int>(static_cast<short>(HIWORD(lp))))
 #endif
 
-namespace cvn::ui {
+namespace cvs::ui {
 
 namespace {
 
@@ -43,6 +44,7 @@ constexpr int kHotMin = 1;
 constexpr int kHotMax = 2;
 constexpr int kHotClose = 3;
 constexpr int kHotNavBase = 10;
+constexpr int kHotAppUpdate = 20;
 
 // 设计坐标（与 UI_SCALE 相乘后为逻辑像素）
 constexpr float kDesignW = 960.0f;
@@ -195,10 +197,10 @@ bool MainWindow::CreateWindowAndHost(HINSTANCE inst) {
   wc.hInstance = inst;
   wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
   wc.hIcon = static_cast<HICON>(LoadImageW(inst, MAKEINTRESOURCEW(101), IMAGE_ICON, 32, 32, LR_DEFAULTCOLOR));
-  wc.lpszClassName = L"ClashVergeNativeMain";
+  wc.lpszClassName = L"ClashVergeSlimMain";
   RegisterClassExW(&wc);
 
-  hwnd_ = CreateWindowExW(WS_EX_APPWINDOW, L"ClashVergeNativeMain", L"Clash Verge Native",
+  hwnd_ = CreateWindowExW(WS_EX_APPWINDOW, L"ClashVergeSlimMain", L"Clash Verge Slim",
                           WS_POPUP | WS_MINIMIZEBOX | WS_SYSMENU, x, y, winW, winH, nullptr, nullptr, inst, this);
   if (!hwnd_) {
     Log(L"CreateWindowExW failed err=%lu", GetLastError());
@@ -264,6 +266,7 @@ void MainWindow::ComputeLayout() {
     nav_[i] = RectF{ navX, navY, navW, kNavItemH };
     navY += kNavItemH + 6.0f;
   }
+  appBadge_ = RectF{ sidebar_.x + 12.0f, sidebar_.y + sidebar_.h - 60.0f, sidebar_.w - 24.0f, 22.0f };
   const float statusY = h_ - 1.0f - kStatusH;
   statusBar_ = RectF{ 1.0f, statusY, w_ - 2.0f, kStatusH };
   const float contentX = sidebar_.x + sidebar_.w;
@@ -345,7 +348,7 @@ void MainWindow::DrawTitleBar(Draw& d) {
       textX = 12.0f + is + 8.0f;
     }
   }
-  d.Text(L"Clash Verge Native", textX, tbY, 220.0f, tbH_, W(theme::TEXT), titlePx, 600, 0, 2);
+  d.Text(L"Clash Verge Slim", textX, tbY, 220.0f, tbH_, W(theme::TEXT), titlePx, 600, 0, 2);
 
   DrawWinButtonGlyph(d, btnMin_, 0, hot_ == kHotMin);
   DrawWinButtonGlyph(d, btnMax_, 1, hot_ == kHotMax);
@@ -369,8 +372,40 @@ void MainWindow::DrawSidebar(Draw& d) {
            active ? W(theme::ACCENT) : (hover ? W(theme::TEXT) : W(theme::MUTED)), d.Px(12), active ? 600 : 400, 0,
            2);
   }
-  d.Text(L"v0.1.0", sidebar_.x + 18.0f, sidebar_.y + sidebar_.h - 28.0f, sidebar_.w - 36.0f, 18.0f, W(theme::DIM),
-         d.Px(10), 400, 0, 2);
+  const AppSnapshot snap = AppController::Instance().Snapshot();
+  // 版本徽章：启动后台线程检查 GitHub Releases（有新版本 / 已是最新 / 下载中 / 重启并更新 / 更新失败）
+  if (snap.app_update_state >= 2 && snap.app_update_state != 6) {
+    std::wstring label;
+    WinColor fg = W(theme::MUTED);
+    WinColor bg = Rgb(0x1B2434);
+    if (snap.app_update_state == 3) {
+      label = i18n::TF("sidebar.update_available", { snap.app_latest_version });
+      fg = W(theme::ACCENT);
+      bg = Rgb(0x1E2C47);
+    } else if (snap.app_update_state == 4) {
+      const int pct = static_cast<int>(snap.app_update_progress * 100.0f + 0.5f);
+      label = i18n::TF("sidebar.downloading", { std::to_wstring(pct) });
+      fg = W(theme::ACCENT);
+      bg = Rgb(0x1E2C47);
+    } else if (snap.app_update_state == 5) {
+      label = i18n::T("sidebar.restart_update");
+      fg = W(theme::GREEN);
+      bg = Rgb(0x14351F);
+    } else if (snap.app_update_state == 7) {
+      label = i18n::T("sidebar.update_failed");
+      fg = W(theme::RED);
+      bg = Rgb(0x3A1E24);
+    } else {
+      label = i18n::T("sidebar.latest");
+    }
+    if (hot_ == kHotAppUpdate) bg = Rgb(0x2A3A57);
+    d.FillRound(appBadge_.x, appBadge_.y, appBadge_.w, appBadge_.h, 6.0f, bg);
+    const bool bold = snap.app_update_state == 3 || snap.app_update_state == 5;
+    label = ElideRight(label, appBadge_.w - 10.0f, d.Px(10), bold ? 600 : 400);
+    d.Text(label, appBadge_.x + 5.0f, appBadge_.y, appBadge_.w - 10.0f, appBadge_.h, fg, d.Px(10), bold ? 600 : 400, 2, 2);
+  }
+  d.Text(L"v" + snap.app_version, sidebar_.x + 18.0f, sidebar_.y + sidebar_.h - 28.0f, sidebar_.w - 36.0f, 18.0f,
+         W(theme::DIM), d.Px(10), 400, 0, 2);
 }
 
 void MainWindow::DrawContent(Draw& d) {
@@ -392,6 +427,16 @@ void MainWindow::DrawContent(Draw& d) {
     pages_[idx]->Draw(env);
     clip.Close();
   }
+  if (appUpdConfirm_) {
+    const AppSnapshot s = AppController::Instance().Snapshot();
+    std::vector<Hit> mh;
+    DrawModal(d, env, i18n::T("update.confirm_title"), i18n::TF("update.confirm_body", { s.app_latest_version }),
+              i18n::T("common.cancel"), i18n::T("update.confirm_ok"), false, mh, 1, 2);
+    if (mh.size() >= 2) {
+      appUpdCancel_ = mh[0].r;
+      appUpdOk_ = mh[1].r;
+    }
+  }
 }
 
 void MainWindow::DrawStatusBar(Draw& d) {
@@ -411,10 +456,10 @@ void MainWindow::DrawStatusBar(Draw& d) {
   const bool running = s.core_state == CoreState::Running;
   const bool starting = s.core_state == CoreState::Starting;
   WinColor dot = W(theme::DIM);
-  std::wstring st = L"核心已停止";
-  if (running) { dot = W(theme::GREEN); st = L"核心运行中"; }
-  else if (starting) { dot = W(theme::AMBER); st = L"核心启动中…"; }
-  else if (s.core_state == CoreState::Failed) { dot = W(theme::RED); st = L"核心启动失败"; }
+  std::wstring st = i18n::T("status.core_stopped");
+  if (running) { dot = W(theme::GREEN); st = i18n::T("status.core_running"); }
+  else if (starting) { dot = W(theme::AMBER); st = i18n::T("status.core_starting"); }
+  else if (s.core_state == CoreState::Failed) { dot = W(theme::RED); st = i18n::T("status.core_failed"); }
   d.FillCircle(x + 3.5f, cy, 3.5f, dot);
   x += 12.0f;
   d.Text(st, x, statusBar_.y, 120.0f, statusBar_.h, W(theme::TEXT), px, 600, 0, 2);
@@ -425,12 +470,12 @@ void MainWindow::DrawStatusBar(Draw& d) {
     std::wstring badge;
     WinColor fg = W(theme::AMBER);
     if (s.core_update_state == 7) {
-      badge = L"内核缺失";
+      badge = i18n::T("badge.core_missing");
       fg = W(theme::RED);
     } else if (s.core_update_state == 3) {
-      badge = L"内核有更新";
+      badge = i18n::T("badge.core_update");
     } else if (s.core_update_state == 5) {
-      badge = L"内核待安装";
+      badge = i18n::T("badge.core_pending");
     }
     if (!badge.empty()) {
       const float bw = MeasureText(badge, px, 600) + 14.0f;
@@ -445,7 +490,7 @@ void MainWindow::DrawStatusBar(Draw& d) {
 
   // 运行中不显示“停止”按钮；仅未运行/启动中/失败时显示 启动/启动中…/重试
   if (!running) {
-    const std::wstring coreLabel = starting ? L"启动中…" : (s.core_state == CoreState::Failed ? L"重试" : L"启动");
+    const std::wstring coreLabel = starting ? i18n::T("btn.starting") : (s.core_state == CoreState::Failed ? i18n::T("btn.retry") : i18n::T("btn.start"));
     const float coreW = std::max(44.0f, MeasureText(coreLabel, px, 400) + 18.0f);
     const RectF coreBtn{ x, top, coreW, 20.0f };
     if (statusHot_ == 1 && !starting) d.FillRound(coreBtn.x, coreBtn.y, coreBtn.w, coreBtn.h, 6.0f, WhiteHoverBg());
@@ -460,7 +505,7 @@ void MainWindow::DrawStatusBar(Draw& d) {
   {
     const RectF seg{ x, top, 132.0f, 20.0f };
     const int sel = s.mode == L"global" ? 1 : (s.mode == L"direct" ? 2 : 0);
-    const wchar_t* labels[3] = { L"规则", L"全局", L"直连" };
+    const std::wstring labels[3] = { i18n::T("mode.rule"), i18n::T("mode.global"), i18n::T("mode.direct") };
     d.FillRound(seg.x, seg.y, seg.w, seg.h, 6.0f, InputBg());
     const float iw = seg.w / 3.0f;
     for (int i = 0; i < 3; ++i) {
@@ -480,7 +525,7 @@ void MainWindow::DrawStatusBar(Draw& d) {
   }
 
   // ---- 右侧：速率（定宽 + 箭头着色） · 系统代理/TUN（绿灯=开，红灯=关）----
-  const std::wstring spLabel = L"系统代理";
+  const std::wstring spLabel = i18n::T("status.sysproxy");
   const std::wstring tunLabel = L"TUN";
   // 定宽：取各量级最宽候选串作为数值字段宽度，数值右对齐；箭头单独着色。
   const float arrowW = MeasureText(L"↑", px, 600);
@@ -536,8 +581,8 @@ void MainWindow::DrawStatusBar(Draw& d) {
       }
       statusHits_.push_back({ RectF{ px0 - 4.0f, top, maxW + 8.0f, 20.0f }, hitId });
     };
-    drawPair(x, half, L"当前订阅：", s.current_profile_name, 5);
-    drawPair(x + half + 12.0f, half, L"当前节点：", s.current_node, 6);
+    drawPair(x, half, i18n::T("status.current_profile"), s.current_profile_name, 5);
+    drawPair(x + half + 12.0f, half, i18n::T("status.current_node"), s.current_node, 6);
   }
 }
 
@@ -573,6 +618,36 @@ void MainWindow::Invalidate() {
   if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
+namespace {
+// 托盘图标资源：圆盘颜色 = TUN（蓝=关、紫=开）；右下色圈 = 系统代理（灰=关，绿/蓝/紫=开且规则/全局/直连）
+// 0=都没开(蓝+灰)，1..3=系统代理开/TUN关(蓝+绿/蓝/紫)，4..6=TUN开+系统代理开(紫+绿/蓝/紫)，7=TUN开+系统代理关(紫+灰)
+constexpr UINT kTrayIconRes[8] = {108, 102, 103, 104, 105, 106, 107, 109};
+
+int TrayStateIndex(const AppSnapshot& s) {
+  if (!s.system_proxy && !s.tun) return 0;
+  if (!s.system_proxy) return 7;  // TUN 开、系统代理关 → 紫底灰圈
+  int mode = 0;
+  if (s.mode == L"global") mode = 1;
+  else if (s.mode == L"direct") mode = 2;
+  return (s.tun ? 4 : 1) + mode;
+}
+
+int TrayIconSizePx() {
+  const int cx = GetSystemMetrics(SM_CXSMICON);  // 按 DPI 取小图标尺寸（100%→16、150%→24、175%→28）
+  return cx > 0 ? cx : 16;
+}
+}  // namespace
+
+HICON MainWindow::LoadTrayIcon(int idx) {
+  const int cx = TrayIconSizePx();
+  if (idx < 0 || idx > 7) idx = 0;
+  HICON hi = static_cast<HICON>(
+      LoadImageW(inst_, MAKEINTRESOURCEW(kTrayIconRes[idx]), IMAGE_ICON, cx, cx, LR_DEFAULTCOLOR));
+  if (!hi) hi = static_cast<HICON>(LoadImageW(inst_, MAKEINTRESOURCEW(kTrayIconRes[0]), IMAGE_ICON, cx, cx, LR_DEFAULTCOLOR));
+  if (!hi) hi = static_cast<HICON>(LoadImageW(inst_, MAKEINTRESOURCEW(101), IMAGE_ICON, cx, cx, LR_DEFAULTCOLOR));
+  return hi;
+}
+
 void MainWindow::AddTrayIcon() {
   if (trayAdded_ || !hwnd_) return;
   NOTIFYICONDATAW nid{ sizeof(nid) };
@@ -580,15 +655,35 @@ void MainWindow::AddTrayIcon() {
   nid.uID = kTrayId;
   nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
   nid.uCallbackMessage = WM_APP_TRAY;
-  nid.hIcon = static_cast<HICON>(LoadImageW(inst_, MAKEINTRESOURCEW(102), IMAGE_ICON, 16, 16, LR_DEFAULTCOLOR));
-  if (!nid.hIcon) {
-    nid.hIcon = static_cast<HICON>(LoadImageW(inst_, MAKEINTRESOURCEW(101), IMAGE_ICON, 16, 16, LR_DEFAULTCOLOR));
-  }
-  wcscpy_s(nid.szTip, L"Clash Verge Native");
+  trayIconState_ = TrayStateIndex(AppController::Instance().Snapshot());
+  nid.hIcon = LoadTrayIcon(trayIconState_);
+  wcscpy_s(nid.szTip, L"Clash Verge Slim");
   if (Shell_NotifyIconW(NIM_ADD, &nid)) {
     trayAdded_ = true;
+    trayHicon_ = nid.hIcon;
   } else {
+    if (nid.hIcon) DestroyIcon(nid.hIcon);
     Log(L"tray add failed err=%lu", GetLastError());
+  }
+}
+
+void MainWindow::UpdateTrayIcon() {
+  if (!trayAdded_ || !hwnd_) return;
+  const int idx = TrayStateIndex(AppController::Instance().Snapshot());
+  if (idx == trayIconState_ && trayHicon_) return;
+  HICON hi = LoadTrayIcon(idx);
+  if (!hi) return;
+  NOTIFYICONDATAW nid{ sizeof(nid) };
+  nid.hWnd = hwnd_;
+  nid.uID = kTrayId;
+  nid.uFlags = NIF_ICON;
+  nid.hIcon = hi;
+  if (Shell_NotifyIconW(NIM_MODIFY, &nid)) {
+    if (trayHicon_) DestroyIcon(trayHicon_);
+    trayHicon_ = hi;
+    trayIconState_ = idx;
+  } else {
+    DestroyIcon(hi);
   }
 }
 
@@ -613,22 +708,27 @@ void MainWindow::RemoveTrayIcon() {
   nid.uID = kTrayId;
   Shell_NotifyIconW(NIM_DELETE, &nid);
   trayAdded_ = false;
+  if (trayHicon_) {
+    DestroyIcon(trayHicon_);
+    trayHicon_ = nullptr;
+  }
+  trayIconState_ = -1;
 }
 
 void MainWindow::ShowTrayMenu() {
   const AppSnapshot s = AppController::Instance().Snapshot();
   HMENU m = CreatePopupMenu();
   if (!m) return;
-  AppendMenuW(m, MF_STRING, kCmdTrayShow, L"显示主窗口");
+  AppendMenuW(m, MF_STRING, kCmdTrayShow, i18n::T("tray.show").c_str());
   AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-  AppendMenuW(m, MF_STRING | (s.system_proxy ? MF_CHECKED : 0), kCmdTraySysProxy, L"系统代理");
-  AppendMenuW(m, MF_STRING | (s.tun ? MF_CHECKED : 0), kCmdTrayTun, L"TUN 模式");
+  AppendMenuW(m, MF_STRING | (s.system_proxy ? MF_CHECKED : 0), kCmdTraySysProxy, i18n::T("tray.sysproxy").c_str());
+  AppendMenuW(m, MF_STRING | (s.tun ? MF_CHECKED : 0), kCmdTrayTun, i18n::T("tray.tun").c_str());
   AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-  AppendMenuW(m, MF_STRING | (s.mode == L"rule" ? MF_CHECKED : 0), kCmdTrayModeRule, L"模式：规则");
-  AppendMenuW(m, MF_STRING | (s.mode == L"global" ? MF_CHECKED : 0), kCmdTrayModeGlobal, L"模式：全局");
-  AppendMenuW(m, MF_STRING | (s.mode == L"direct" ? MF_CHECKED : 0), kCmdTrayModeDirect, L"模式：直连");
+  AppendMenuW(m, MF_STRING | (s.mode == L"rule" ? MF_CHECKED : 0), kCmdTrayModeRule, i18n::T("tray.mode_rule").c_str());
+  AppendMenuW(m, MF_STRING | (s.mode == L"global" ? MF_CHECKED : 0), kCmdTrayModeGlobal, i18n::T("tray.mode_global").c_str());
+  AppendMenuW(m, MF_STRING | (s.mode == L"direct" ? MF_CHECKED : 0), kCmdTrayModeDirect, i18n::T("tray.mode_direct").c_str());
   AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-  AppendMenuW(m, MF_STRING, kCmdTrayExit, L"退出");
+  AppendMenuW(m, MF_STRING, kCmdTrayExit, i18n::T("tray.exit").c_str());
   POINT pt{};
   GetCursorPos(&pt);
   SetForegroundWindow(hwnd_);
@@ -894,6 +994,7 @@ LRESULT MainWindow::HandleMessage(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         for (int i = 0; i < static_cast<int>(PageId::Count); ++i) {
           if (PointIn(nav_[i], mouseX_, mouseY_)) hot = kHotNavBase + i;
         }
+        if (PointIn(appBadge_, mouseX_, mouseY_)) hot = kHotAppUpdate;
       }
       if (hot != hot_) {
         hot_ = hot;
@@ -917,6 +1018,11 @@ LRESULT MainWindow::HandleMessage(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
       return 0;
     }
     case WM_KEYDOWN: {
+      if (appUpdConfirm_ && wp == VK_ESCAPE) {
+        appUpdConfirm_ = false;
+        Invalidate();
+        return 0;
+      }
       const int idx = static_cast<int>(page_);
       if ((wp == 'V' || wp == 'v') && (GetKeyState(VK_CONTROL) & 0x8000)) {
         std::wstring text;
@@ -943,6 +1049,16 @@ LRESULT MainWindow::HandleMessage(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
       const float mx = GET_X_LPARAM(lp) / scale;
       const float my = GET_Y_LPARAM(lp) / scale;
       ComputeLayout();
+      if (appUpdConfirm_) {
+        if (PointIn(appUpdOk_, mx, my)) {
+          appUpdConfirm_ = false;
+          AppController::Instance().DownloadAppUpdate();
+        } else if (PointIn(appUpdCancel_, mx, my)) {
+          appUpdConfirm_ = false;
+        }
+        Invalidate();
+        return 0;
+      }
       if (PointIn(btnClose_, mx, my)) {
         PostMessageW(hwnd, WM_CLOSE, 0, 0);
         return 0;
@@ -960,6 +1076,20 @@ LRESULT MainWindow::HandleMessage(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
           SelectPage(static_cast<PageId>(i));
           return 0;
         }
+      }
+      if (PointIn(appBadge_, mx, my)) {
+        const AppSnapshot s = AppController::Instance().Snapshot();
+        if (s.app_update_state == 3) {
+          appUpdConfirm_ = true;   // 有新版本：先弹确认框
+          Invalidate();
+        } else if (s.app_update_state == 5) {
+          AppController::Instance().InstallAppUpdate();  // 已下载：退出并替换重启
+        } else if (s.app_update_state == 7) {
+          AppController::Instance().DownloadAppUpdate(); // 失败：点击重试下载
+        } else if (s.app_update_state == 2 && !s.app_release_url.empty()) {
+          ShellExecuteW(nullptr, L"open", s.app_release_url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        }
+        return 0;
       }
       for (const auto& h : statusHits_) {
         if (PointIn(h.r, mx, my)) {
@@ -1003,6 +1133,7 @@ LRESULT MainWindow::HandleMessage(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             ScreenToClient(hwnd, &pt);
             const int idx = static_cast<int>(page_);
             if (pages_[idx] && pages_[idx]->HandAt(pt.x / scale, pt.y / scale)) hand = true;
+            if (hot_ == kHotAppUpdate) hand = true;
           }
         }
         SetCursor(LoadCursorW(nullptr, hand ? IDC_HAND : IDC_ARROW));
@@ -1037,6 +1168,12 @@ LRESULT MainWindow::HandleMessage(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
       break;
     case WM_TIMER:
       if (wp == kTimerRefresh) {
+        UpdateTrayIcon();
+        if (AppController::Instance().Snapshot().exit_requested) {
+          quitting_ = true;  // 自更新：退出后由临时脚本覆盖程序目录并重启
+          PostMessageW(hwnd, WM_CLOSE, 0, 0);
+          return 0;
+        }
         if (!IsIconic(hwnd) && hostReady_) RenderFrame();
         return 0;
       }
@@ -1147,4 +1284,4 @@ LRESULT MainWindow::HandleMessage(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
   return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
-}  // namespace cvn::ui
+}  // namespace cvs::ui

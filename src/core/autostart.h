@@ -3,9 +3,9 @@
 
 #include "mihomo_client.h"
 
-namespace cvn {
+namespace cvs {
 
-// HKCU Run entry: value "ClashVergeNative" = "<exe>" --silent
+// HKCU Run entry: value "ClashVergeSlim" = "<exe>" --silent
 class AutoStart {
 public:
     static ApiResult SetEnabled(bool enabled, const std::wstring& exe_path);
@@ -13,4 +13,4 @@ public:
     static std::wstring BuildCommand(const std::wstring& exe_path);
 };
 
-}  // namespace cvn
+}  // namespace cvs

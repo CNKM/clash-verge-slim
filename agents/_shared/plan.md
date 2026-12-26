@@ -1,10 +1,10 @@
-# Clash Verge Native — 完整工作计划 v2（并发波次版）
+# Clash Verge Slim — 完整工作计划 v2（并发波次版）
 
 更新：2026-12-24 23:50 · 维护：总包（主会话）· 状态：待用户确认
 
 ## 1. 目标与最终验收
 
-把 Clash Verge Rev 重建为 Windows 原生 C++ 精简版 **Clash Verge Native**（仓库 `clash-verge-native`，GPL-3.0，非官方衍生）：
+把 Clash Verge Rev 重建为 Windows 原生 C++ 精简版 **Clash Verge Slim**（仓库 `clash-verge-slim`，GPL-3.0，非官方衍生）：
 - 继续复用 mihomo 二进制（`verge-mihomo.exe`）做代理/TUN/协议/规则内核；
 - C++ 重写外壳：Win32 + D3D11 + D2D1.1 + DWrite + DirectComposition 自绘界面（零 UI 第三方库）；
 - 只保留：主页 / 代理 / 订阅 / 设置 4 页 + 系统代理 + TUN + 托盘 + 订阅更新 + 选节点/测速 + 自启 + 内置节点过滤；
@@ -16,22 +16,22 @@
 - **C 订阅页**：URL/本地文件导入、更新、设为当前、删除、流量与到期显示；可选从现有 Clash Verge 导入。
 - **D TUN**：安装服务（UAC）→ 开 TUN → 出口 IP 变化；关 TUN 恢复；服务异常/未装时自动关 TUN 并回退 sidecar。
 - **E 稳定性**：单实例；强杀/崩溃后重启能清理残留 mihomo、恢复系统代理；端口冲突有明确提示。
-- **F 交付物**：`ClashVergeNative.exe`、`verge-svc.exe`、随包 `verge-mihomo.exe`、README、LICENSE（GPL-3.0）、NOTICE（上游署名）、发布 zip；GitHub 发布仅在用户明确喊「发布」后执行。
+- **F 交付物**：`ClashVergeSlim.exe`、`verge-svc.exe`、随包 `verge-mihomo.exe`、README、LICENSE（GPL-3.0）、NOTICE（上游署名）、发布 zip；GitHub 发布仅在用户明确喊「发布」后执行。
 
 ## 2. 架构与数据流
 
 ```
-ClashVergeNative.exe (GUI, Win32+D2D)
+ClashVergeSlim.exe (GUI, Win32+D2D)
   ├─ 读/写 data dir：settings.yaml、profiles.yaml、profiles\<uid>.yaml、runtime.yaml、logs\*.log
   ├─ 生成 runtime.yaml（profile YAML + 覆盖键 + 节点过滤）
   ├─ sidecar：直接拉起 verge-mihomo.exe -d <data> -f <runtime.yaml>
   ├─ 控制：HTTP/WS 127.0.0.1:19097（Bearer secret，WinHTTP）
   ├─ 系统代理：HKCU Internet Settings + WinINet 刷新 + 备份/恢复 guard
-  └─ TUN：\\.\pipe\clash-verge-native-svc → verge-svc.exe（SYSTEM）→ 拉起 mihomo
+  └─ TUN：\\.\pipe\clash-verge-slim-svc → verge-svc.exe（SYSTEM）→ 拉起 mihomo
 verge-svc.exe (Windows 服务)
   └─ 命名管道 IPC：4 字节 LE 长度 + UTF-8 JSON；ping/stage/start/stop/status
-数据目录：%APPDATA%\ClashVergeNative（测试用 env CVN_APP_DIR 指到沙箱）
-核心：<exe 目录>\verge-mihomo.exe（env CVN_CORE_PATH 覆盖）
+数据目录：%APPDATA%\ClashVergeSlim（测试用 env CVS_APP_DIR 指到沙箱）
+核心：<exe 目录>\verge-mihomo.exe（env CVS_CORE_PATH 覆盖）
 ```
 
 约定细节见 `agents\_shared\contract.md`（唯一契约源，只有总包能改）。
@@ -59,7 +59,7 @@ verge-svc.exe (Windows 服务)
 ### Wave 1 — 基础板块（立即并发，5 个后台任务）
 | 代号 | 交付 | 验收标准 |
 | --- | --- | --- |
-| B01 | `build\ClashVergeNative.exe` 空壳：无边框深色主窗 + 4 项导航占位 + 托盘 + 单实例 + `--selftest` 截图 | build.cmd 编译通过；窗口/托盘可见；截图落盘；暴露页面接口供 U01 使用 |
+| B01 | `build\ClashVergeSlim.exe` 空壳：无边框深色主窗 + 4 项导航占位 + 托盘 + 单实例 + `--selftest` 截图 | build.cmd 编译通过；窗口/托盘可见；截图落盘；暴露页面接口供 U01 使用 |
 | C01 | settings/profiles/订阅更新/runtime 生成/节点过滤 + yaml-cpp、nlohmann | `tests\C01` 全 PASS；output 含字段表、覆盖键表、示例、API |
 | C02 | controller REST/WS 客户端、核心进程、系统代理、自启 | 沙箱（17897/19097）实测 PASS；无残留进程；不动系统代理 |
 | S01 | `build\verge-svc.exe` + 管道 IPC + 安装/卸载模式 + TUN 方案文档 | `--console` 模式 ping/stage/start/stop/status 测试 PASS；不装服务 |
@@ -73,7 +73,7 @@ verge-svc.exe (Windows 服务)
 | A01 | `AppController`：启动/恢复/核心启停/订阅/选节点/测速/模式/系统代理/TUN 命令 + 状态快照 + notice 队列 | `tests\A01` 沙箱集成测试 PASS；output 含 AppState/命令/事件 API |
 | U01 | 4 页 D2D 自绘界面 + 控件 + 弹窗 + toast + 状态绑定 | 4 页截图通过自检；`--uitest` 走通切页/开关/选节点；符合 D01 规格 |
 | T01 | 端到端脚本（沙箱启动、导入本地订阅、核心就绪、系统代理校验、崩溃恢复、服务 console 复核）+ `--uitest` 场景 + `tests\T01\REPORT.md` | 脚本可重复运行并留报告；缺陷清单进回执 |
-| P01 | `packaging\stage-release.ps1`、`build-release.cmd`、zip、NOTICE、发布说明草稿、GitHub REST 发布脚本（不执行） | 产出 `build\release\ClashVergeNative-<ver>\` 与 zip；dry-run 通过 |
+| P01 | `packaging\stage-release.ps1`、`build-release.cmd`、zip、NOTICE、发布说明草稿、GitHub REST 发布脚本（不执行） | 产出 `build\release\ClashVergeSlim-<ver>\` 与 zip；dry-run 通过 |
 
 **Gate G2（总包 + 端到端）**：沙箱里跑通「订阅→runtime→mihomo→controller→UI 状态」全链路；UI 截图与 uitest 通过；系统代理开关与恢复验证；缺陷退回修复。
 

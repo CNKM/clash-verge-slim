@@ -1,20 +1,26 @@
-Clash Verge Native — NOTICE（第三方声明与来源说明）
+Clash Verge Slim — NOTICE（第三方声明与来源说明）
 ====================================================
 
-Clash Verge Native 是 Clash Verge Rev 的非官方衍生作品（unofficial derivative），
+Clash Verge Slim 是 Clash Verge Rev 的非官方衍生作品（unofficial derivative），
 与 Clash Verge Rev 原作者、mihomo 项目及其维护者没有任何关联、合作或背书关系。
 本项目以 GPL-3.0-only 许可发布，完整许可证见同目录 LICENSE；源代码随发布提供或可应要求获取。
+作者：PeerLessSoul · 项目地址：https://github.com/CNKM/clash-verge-slim
 
 一、随发布分发的第三方组件
 --------------------------
 1. clash-verge-rev（https://github.com/clash-verge-rev/clash-verge-rev）
    - 许可证：GPL-3.0-only
-   - 用途：本项目为其精简重写版本，复用其产品思路、界面信息架构及部分图标资源（图标取自其仓库）。
+   - 用途：本项目为其精简重写版本，复用其产品思路与界面信息架构。
 
 2. mihomo / Clash.Meta（https://github.com/MetaCubeX/mihomo）
    - 许可证：GPL-3.0
    - 用途：随发布附带未修改的官方 Windows amd64 可执行文件，重命名为 verge-mihomo.exe，
      作为代理与 TUN 内核使用。其源代码与许可证可从上游仓库获取。
+
+3. meta-rules-dat（https://github.com/MetaCubeX/meta-rules-dat）
+   - 许可证：GPL-3.0
+   - 用途：GeoIP / GeoSite 数据（geoip.dat、geosite.dat、geoip.metadb / Country.mmdb、ASN.mmdb），
+     随发布放在 data\ 目录，并可在设置页「GeoIP 数据」在线更新。
 
 二、静态链接 / 内联的开源库
 ---------------------------
@@ -33,5 +39,5 @@ Clash Verge Native 是 Clash Verge Rev 的非官方衍生作品（unofficial der
 四、说明
 --------
 - 本项目不使用任何第三方 UI 框架；界面由 Win32 + Direct3D 11 + Direct2D 1.1 + DirectWrite + DirectComposition 自绘。
-- verge-mihomo.exe 的 GPL-3.0 源代码对应关系：https://github.com/MetaCubeX/mihomo 对应版本标签（v1.19.35）。
+- verge-mihomo.exe 的 GPL-3.0 源代码对应关系：https://github.com/MetaCubeX/mihomo 对应版本标签（v1.19.36）。
 - 若需要本项目完整对应源代码，请见发布页源码包或仓库。

@@ -1,11 +1,11 @@
 #pragma once
-// Clash Verge Native — 运行时配置生成（profile YAML + 设置覆盖 + 节点过滤 -> runtime.yaml）
+// Clash Verge Slim — 运行时配置生成（profile YAML + 设置覆盖 + 节点过滤 -> runtime.yaml）
 #include <string>
 
 #include "core/profiles.h"
 #include "core/settings.h"
 
-namespace cvn {
+namespace cvs {
 
 struct RuntimeResult {
     bool ok = false;
@@ -24,4 +24,4 @@ std::wstring randomHexSecret(size_t bytes = 16);
 // 应用自动生成的“去重节点”分组名（只含不重复节点，排在 proxy-groups 第一位）。
 extern const wchar_t* kDedupGroupName;
 
-}  // namespace cvn
+}  // namespace cvs

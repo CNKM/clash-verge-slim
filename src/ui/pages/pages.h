@@ -1,4 +1,4 @@
-// Clash Verge Native · 页面接口（壳阶段占位；U01 按 D01 规格实现 4 页）
+// Clash Verge Slim · 页面接口（壳阶段占位；U01 按 D01 规格实现 4 页）
 #pragma once
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -13,12 +13,12 @@
 
 #include "render/d2d_shim.h"
 
-namespace cvn::ui {
+namespace cvs::ui {
 
 enum class PageId : int { Proxies = 0, Profiles = 1, Settings = 2, Count = 3 };
 
-const wchar_t* PageTitle(PageId id);
-const wchar_t* PageSubtitle(PageId id);
+std::wstring PageTitle(PageId id);
+std::wstring PageSubtitle(PageId id);
 
 struct PageCallbacks {
   std::function<void(PageId)> navigate;
@@ -64,4 +64,4 @@ class Page {
 std::unique_ptr<Page> CreatePlaceholderPage(PageId id, PageCallbacks cb);
 std::unique_ptr<Page> CreatePage(PageId id, PageCallbacks cb);
 
-}  // namespace cvn::ui
+}  // namespace cvs::ui

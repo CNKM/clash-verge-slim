@@ -1,9 +1,9 @@
 #pragma once
-// Clash Verge Native — 应用设置模型（settings.yaml）
+// Clash Verge Slim — 应用设置模型（settings.yaml）
 #include <string>
 #include <vector>
 
-namespace cvn {
+namespace cvs {
 
 struct FilterRule {
     enum class Kind { NamePrefix, NameContains, ServerEquals };
@@ -24,6 +24,7 @@ struct Settings {
     int controller_port = 19097;
     std::wstring mode = L"rule";      // rule / global / direct
     std::wstring log_level = L"info"; // mihomo log-level
+    std::wstring language;            // 界面语言：空 = 跟随系统；"zh-CN" / "en-US"
     std::vector<FilterRule> node_filters;
 };
 
@@ -39,4 +40,4 @@ bool saveSettings(const std::wstring& dataDir, const Settings& s, std::wstring* 
 const wchar_t* filterRuleKindName(FilterRule::Kind k);
 bool parseFilterRuleKind(const std::wstring& s, FilterRule::Kind& out);
 
-}  // namespace cvn
+}  // namespace cvs

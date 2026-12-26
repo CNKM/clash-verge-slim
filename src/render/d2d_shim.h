@@ -1,4 +1,4 @@
-// Clash Verge Native · 原生 Direct2D / DirectWrite 渲染兼容层
+// Clash Verge Slim · 原生 Direct2D / DirectWrite 渲染兼容层
 // 提供与 Win2D 同名同形的类型（winrt::Microsoft::Graphics::Canvas::*），让 UI 绘制代码保持不变。
 // 实现：D3D11 + ID2D1DeviceContext + IDWriteTextLayout + DirectComposition（见 d2d_shim.cpp / render_host.cpp）。
 #pragma once
@@ -22,10 +22,10 @@
 #include <vector>
 
 // 避免在 winrt::Microsoft 命名空间内被解析到 winrt::Microsoft::WRL
-namespace cvn_shim {
+namespace cvs_shim {
 template <class T>
 using ComPtr = ::Microsoft::WRL::ComPtr<T>;
-}  // namespace cvn_shim
+}  // namespace cvs_shim
 
 namespace winrt {
 
@@ -79,10 +79,10 @@ ID2D1Factory1* SharedD2dFactory();
 // 设备状态：D2D 设备 + 设备上下文 + 实色画刷缓存（随设备一起释放）
 // ---------------------------------------------------------------------------
 struct DeviceState {
-  cvn_shim::ComPtr<ID2D1Factory1> factory;
-  cvn_shim::ComPtr<ID2D1Device1> device;
-  cvn_shim::ComPtr<ID2D1DeviceContext> ctx;
-  std::unordered_map<uint32_t, cvn_shim::ComPtr<ID2D1SolidColorBrush>> solidBrushes;
+  cvs_shim::ComPtr<ID2D1Factory1> factory;
+  cvs_shim::ComPtr<ID2D1Device1> device;
+  cvs_shim::ComPtr<ID2D1DeviceContext> ctx;
+  std::unordered_map<uint32_t, cvs_shim::ComPtr<ID2D1SolidColorBrush>> solidBrushes;
 };
 
 class CanvasDevice {
@@ -105,7 +105,7 @@ class CanvasDevice {
 class CanvasBitmap {
  public:
   CanvasBitmap() = default;
-  CanvasBitmap(std::shared_ptr<DeviceState> dev, cvn_shim::ComPtr<ID2D1Bitmap> bmp, int w, int h)
+  CanvasBitmap(std::shared_ptr<DeviceState> dev, cvs_shim::ComPtr<ID2D1Bitmap> bmp, int w, int h)
       : dev_(std::move(dev)), bmp_(std::move(bmp)), w_(w), h_(h) {}
   int width() const { return w_; }
   int height() const { return h_; }
@@ -115,7 +115,7 @@ class CanvasBitmap {
 
  private:
   std::shared_ptr<DeviceState> dev_;
-  cvn_shim::ComPtr<ID2D1Bitmap> bmp_;
+  cvs_shim::ComPtr<ID2D1Bitmap> bmp_;
   int w_ = 0, h_ = 0;
 };
 
@@ -177,7 +177,7 @@ class CanvasTextLayout {
   const std::vector<std::pair<std::pair<int32_t, int32_t>, uint32_t>>& colors() const { return colors_; }
 
  private:
-  cvn_shim::ComPtr<IDWriteTextLayout> layout_;
+  cvs_shim::ComPtr<IDWriteTextLayout> layout_;
   std::vector<std::pair<std::pair<int32_t, int32_t>, uint32_t>> colors_;
 };
 
@@ -206,7 +206,7 @@ class CanvasStrokeStyle {
  private:
   CanvasCapStyle startCap_ = CanvasCapStyle::Flat;
   CanvasCapStyle endCap_ = CanvasCapStyle::Flat;
-  mutable cvn_shim::ComPtr<ID2D1StrokeStyle> style_;
+  mutable cvs_shim::ComPtr<ID2D1StrokeStyle> style_;
 };
 
 class CanvasPathBuilder;
@@ -214,13 +214,13 @@ class CanvasPathBuilder;
 class CanvasGeometry {
  public:
   CanvasGeometry() = default;
-  explicit CanvasGeometry(cvn_shim::ComPtr<ID2D1Geometry> g) : geo_(std::move(g)) {}
+  explicit CanvasGeometry(cvs_shim::ComPtr<ID2D1Geometry> g) : geo_(std::move(g)) {}
   static CanvasGeometry CreatePath(const CanvasPathBuilder& builder);
   ID2D1Geometry* Get() const { return geo_.Get(); }
   explicit operator bool() const { return static_cast<bool>(geo_); }
 
  private:
-  cvn_shim::ComPtr<ID2D1Geometry> geo_;
+  cvs_shim::ComPtr<ID2D1Geometry> geo_;
 };
 
 class CanvasPathBuilder {
@@ -236,8 +236,8 @@ class CanvasPathBuilder {
 
  private:
   friend class CanvasGeometry;
-  cvn_shim::ComPtr<ID2D1PathGeometry> geo_;
-  mutable cvn_shim::ComPtr<ID2D1GeometrySink> sink_;
+  cvs_shim::ComPtr<ID2D1PathGeometry> geo_;
+  mutable cvs_shim::ComPtr<ID2D1GeometrySink> sink_;
   bool inFigure_ = false;
 };
 
@@ -330,16 +330,16 @@ class CanvasDrawingSession {
 class CanvasSwapChain {
  public:
   CanvasSwapChain() = default;
-  CanvasSwapChain(std::shared_ptr<DeviceState> dev, cvn_shim::ComPtr<IDXGISwapChain1> sc,
-                  cvn_shim::ComPtr<ID2D1Bitmap1> target);
+  CanvasSwapChain(std::shared_ptr<DeviceState> dev, cvs_shim::ComPtr<IDXGISwapChain1> sc,
+                  cvs_shim::ComPtr<ID2D1Bitmap1> target);
   CanvasDrawingSession CreateDrawingSession(winrt::Windows::UI::Color clearColor);
   HRESULT Present();
   explicit operator bool() const { return static_cast<bool>(st_) && static_cast<bool>(target_); }
 
  private:
   std::shared_ptr<DeviceState> st_;
-  cvn_shim::ComPtr<IDXGISwapChain1> sc_;
-  cvn_shim::ComPtr<ID2D1Bitmap1> target_;
+  cvs_shim::ComPtr<IDXGISwapChain1> sc_;
+  cvs_shim::ComPtr<ID2D1Bitmap1> target_;
 };
 
 }  // namespace Microsoft::Graphics::Canvas

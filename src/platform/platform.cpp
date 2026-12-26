@@ -1,4 +1,4 @@
-// Clash Verge Native · platform layer 实现
+// Clash Verge Slim · platform layer 实现
 #include "platform.h"
 
 #include <shlobj.h>
@@ -6,7 +6,7 @@
 #include <cstdio>
 #include <string>
 
-namespace cvn::platform {
+namespace cvs::platform {
 
 std::wstring exe_dir() {
   wchar_t buf[MAX_PATH * 4];
@@ -21,7 +21,7 @@ std::wstring exe_dir() {
 
 std::wstring app_dir() {
   wchar_t buf[MAX_PATH * 4];
-  DWORD n = GetEnvironmentVariableW(L"CVN_APP_DIR", buf, _countof(buf));
+  DWORD n = GetEnvironmentVariableW(L"CVS_APP_DIR", buf, _countof(buf));
   if (n > 0 && n < _countof(buf)) {
     std::wstring s(buf, n);
     while (s.size() > 3 && (s.back() == L'\\' || s.back() == L'/')) s.pop_back();
@@ -151,4 +151,4 @@ bool is_admin() {
   return admin != FALSE;
 }
 
-}  // namespace cvn::platform
+}  // namespace cvs::platform

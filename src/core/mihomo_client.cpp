@@ -15,7 +15,7 @@
 #include "mihomo_client.h"
 #include "third_party/nlohmann/json.hpp"
 
-namespace cvn {
+namespace cvs {
 namespace {
 
 std::string W2U8(const std::wstring& s) {
@@ -88,7 +88,7 @@ ApiResult MihomoClient::Request(const std::wstring& method, const std::wstring& 
     resp->status = 0;
     resp->body.clear();
 
-    HINTERNET hSession = WinHttpOpen(L"ClashVergeNative/0.1", WINHTTP_ACCESS_TYPE_NO_PROXY,
+    HINTERNET hSession = WinHttpOpen(L"ClashVergeSlim/0.1", WINHTTP_ACCESS_TYPE_NO_PROXY,
                                      WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!hSession) return ApiResult::Fail("WinHttpOpen failed: " + WinErr(GetLastError()));
     WinHttpSetTimeouts(hSession, 2000, 2000, 5000, timeout_ms > 0 ? timeout_ms : 5000);
@@ -274,7 +274,7 @@ ApiResult MihomoClient::CloseAllConnections() const {
 
 bool MihomoClient::TrafficLoop(const std::function<void(const TrafficSample&)>& cb,
                                std::atomic<bool>* stop_flag) const {
-    HINTERNET hSession = WinHttpOpen(L"ClashVergeNative/0.1", WINHTTP_ACCESS_TYPE_NO_PROXY,
+    HINTERNET hSession = WinHttpOpen(L"ClashVergeSlim/0.1", WINHTTP_ACCESS_TYPE_NO_PROXY,
                                      WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!hSession) return false;
     WinHttpSetTimeouts(hSession, 2000, 2000, 5000, 1200);
@@ -347,4 +347,4 @@ bool MihomoClient::TrafficLoop(const std::function<void(const TrafficSample&)>& 
     return ok;
 }
 
-}  // namespace cvn
+}  // namespace cvs

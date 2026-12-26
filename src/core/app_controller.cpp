@@ -1,4 +1,4 @@
-// Clash Verge Native · 应用控制器实现（A01）
+// Clash Verge Slim · 应用控制器实现（A01）
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -14,24 +14,19 @@
 
 #include "core/autostart.h"
 #include "core/core_process.h"
-#include "core/core_update.h"
+#include "core/i18n.h"
 #include "core/runtime_config.h"
 #include "core/service_client.h"
 #include "core/sysproxy.h"
 #include "core/yaml_util.h"
 
-namespace cvn {
+namespace cvs {
 
 namespace {
 
 long long NowMs() {
   using namespace std::chrono;
   return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
-}
-
-bool FileExists(const std::wstring& p) {
-  const DWORD a = GetFileAttributesW(p.c_str());
-  return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
 }
 
 std::wstring WInt(int v) { return std::to_wstring(v); }
@@ -48,8 +43,8 @@ std::wstring AppController::CoreLogPath() const { return data_dir_ + L"\\logs\\c
 
 std::wstring AppController::ResolveCorePath() const {
   wchar_t buf[1024];
-  const DWORD n = GetEnvironmentVariableW(L"CVN_CORE_PATH", buf, 1024);
-  if (n > 0 && n < 1024 && FileExists(buf)) return buf;
+  const DWORD n = GetEnvironmentVariableW(L"CVS_CORE_PATH", buf, 1024);
+  if (n > 0 && n < 1024 && fileExists(buf)) return buf;
   return exe_dir_ + L"\\verge-mihomo.exe";
 }
 
@@ -74,6 +69,7 @@ void AppController::Start(const std::wstring& data_dir, const std::wstring& exe_
     settings_ = loadSettings(data_dir_);
     profiles_ = loadProfiles(data_dir_);
   }
+  i18n::Load(data_dir_, settings_.language);  // 界面文案（空 = 跟随系统语言）
   service_state_ = ServiceClient::QueryServiceState();
   if (!headless_) SysProxy::RestoreIfDirty(BackupPath());
   quitting_.store(false);
@@ -143,7 +139,11 @@ void AppController::Tick() {
     geo_auto_checked_ = true;
     CheckGeoUpdateInternal(false);
   }
-  // 订阅自动更新：每 30s 检查一次各远程订阅是否到点（间隔由「编辑订阅」里的自动更新小时数决定）
+  if (!headless_ && !app_auto_checked_ && core_probe_done_ && now - start_ms_ >= 9000) {
+    app_auto_checked_ = true;
+    CheckAppUpdateInternal(false);
+  }
+  // 订阅自动更新：每 30s 检查一次各远程订阅是否到点（间隔由「编辑订阅」里的自动更新分钟数决定）
   if (!headless_ && now - last_auto_update_ms_ >= 30000) {
     last_auto_update_ms_ = now;
     MaybeAutoUpdateProfiles();
@@ -189,7 +189,7 @@ void AppController::Tick() {
         settings_.tun = false;
         saveSettings(data_dir_, settings_);
       }
-      PushNotice(2, L"TUN 模式已自动关闭：服务已停止");
+      PushNotice(2, i18n::T("notice.tun_auto_off"));
       StartCoreInternal();
     }
   }
@@ -222,7 +222,7 @@ void AppController::HandleCoreLost() {
       saveSettings(data_dir_, settings_);
     }
   }
-  PushNotice(3, L"核心已退出，代理已停止");
+  PushNotice(3, i18n::T("notice.core_exited"));
 }
 
 void AppController::SetState(CoreState s, const std::wstring& err) {
@@ -404,25 +404,25 @@ void AppController::StartCoreInternal() {
   EnsureGeoData();
   RuntimeResult rr = buildRuntimeConfig(settings_, profiles_, data_dir_);
   if (!rr.ok) {
-    const std::wstring msg = L"生成运行配置失败：" + rr.error;
+    const std::wstring msg = i18n::TF("notice.gen_config_failed", { rr.error });
     SetState(CoreState::Failed, msg);
-    PushNotice(3, L"核心启动失败：" + msg);
+    PushNotice(3, i18n::TF("notice.core_start_failed", { msg }));
     return;
   }
   secret_ = rr.secret;
   runtime_path_ = rr.path;
   LoadGroupOrder(rr.path);
   if (IsTcpPortListening(settings_.controller_port)) {
-    const std::wstring msg = L"控制器端口 " + WInt(settings_.controller_port) + L" 已被占用";
+    const std::wstring msg = i18n::TF("notice.controller_port_busy", { WInt(settings_.controller_port) });
     SetState(CoreState::Failed, msg);
-    PushNotice(3, L"核心启动失败：" + msg);
+    PushNotice(3, i18n::TF("notice.core_start_failed", { msg }));
     return;
   }
   const std::wstring corePath = ResolveCorePath();
-  if (!FileExists(corePath)) {
-    const std::wstring msg = L"找不到核心：" + corePath;
+  if (!fileExists(corePath)) {
+    const std::wstring msg = i18n::TF("notice.core_not_found", { corePath });
     SetState(CoreState::Failed, msg);
-    PushNotice(3, L"核心启动失败：" + msg);
+    PushNotice(3, i18n::TF("notice.core_start_failed", { msg }));
     return;
   }
 
@@ -450,17 +450,17 @@ void AppController::StartCoreInternal() {
         st = ApiResult::Fail("controller not ready after service start");
       }
       ServiceClient::Stop();
-      PushNotice(2, L"TUN 启动失败，已回退普通模式：" + toWide(st.error));
+      PushNotice(2, i18n::TF("notice.tun_start_failed_fallback", { toWide(st.error) }));
     } else {
-      PushNotice(2, L"TUN 需要先安装服务，已回退普通模式");
+      PushNotice(2, i18n::T("notice.tun_need_service_fallback"));
     }
     settings_.tun = false;
     saveSettings(data_dir_, settings_);
     rr = buildRuntimeConfig(settings_, profiles_, data_dir_);
     if (!rr.ok) {
-      const std::wstring msg = L"生成运行配置失败：" + rr.error;
+      const std::wstring msg = i18n::TF("notice.gen_config_failed", { rr.error });
       SetState(CoreState::Failed, msg);
-      PushNotice(3, L"核心启动失败：" + msg);
+      PushNotice(3, i18n::TF("notice.core_start_failed", { msg }));
       return;
     }
     secret_ = rr.secret;
@@ -470,16 +470,16 @@ void AppController::StartCoreInternal() {
 
   const ProcessStartResult pr = core_.Start(corePath, data_dir_, runtime_path_, CoreLogPath());
   if (!pr.ok) {
-    const std::wstring msg = L"启动核心失败：" + toWide(pr.error);
+    const std::wstring msg = i18n::TF("notice.core_spawn_failed", { toWide(pr.error) });
     SetState(CoreState::Failed, msg);
-    PushNotice(3, L"核心启动失败：" + msg);
+    PushNotice(3, i18n::TF("notice.core_start_failed", { msg }));
     return;
   }
   if (!core_.WaitReady(settings_.controller_port, secret_, 9000)) {
     core_.Stop();
-    const std::wstring msg = L"核心未在 9 秒内就绪（详见 logs\\core.log）";
+    const std::wstring msg = i18n::T("notice.core_not_ready");
     SetState(CoreState::Failed, msg);
-    PushNotice(3, L"核心启动失败：" + msg);
+    PushNotice(3, i18n::TF("notice.core_start_failed", { msg }));
     return;
   }
   client_ = std::make_unique<MihomoClient>(L"127.0.0.1", settings_.controller_port, secret_);
@@ -504,7 +504,7 @@ void AppController::StartCoreInternal() {
         settings_.system_proxy_bypass.empty() ? SysProxy::DefaultBypass() : settings_.system_proxy_bypass;
     const ApiResult sr = SysProxy::Enable(L"127.0.0.1", settings_.mixed_port, bypass);
     if (!sr.ok) {
-      PushNotice(3, L"设置系统代理失败：" + toWide(sr.error));
+      PushNotice(3, i18n::TF("notice.sysproxy_set_failed", { toWide(sr.error) }));
       std::lock_guard<std::mutex> lk(mu_);
       settings_.system_proxy = false;
       saveSettings(data_dir_, settings_);
@@ -553,13 +553,13 @@ void AppController::ReloadCurrentProfileInternal() {
   }
   RuntimeResult rr = buildRuntimeConfig(settings_, profiles_, data_dir_);
   if (!rr.ok) {
-    PushNotice(3, L"生成运行配置失败：" + rr.error);
+    PushNotice(3, i18n::TF("notice.gen_config_failed", { rr.error }));
     return;
   }
   PatchRuntimeSecret(rr.path, secret_);
   const ApiResult r = client_->Reload(rr.path);
   if (!r.ok) {
-    PushNotice(3, L"重载配置失败：" + toWide(r.error));
+    PushNotice(3, i18n::TF("notice.reload_failed", { toWide(r.error) }));
     return;
   }
   runtime_path_ = rr.path;
@@ -579,18 +579,18 @@ void AppController::SetModeInternal(const std::wstring& mode) {
   { std::lock_guard<std::mutex> lk(mu_); st = state_; }
   if (st == CoreState::Running && client_) {
     const ApiResult r = client_->SetMode(mode);
-    if (!r.ok) PushNotice(3, L"切换模式失败：" + toWide(r.error));
+    if (!r.ok) PushNotice(3, i18n::TF("notice.mode_switch_failed", { toWide(r.error) }));
   }
 }
 
 void AppController::SelectProxyInternal(const std::wstring& group, const std::wstring& node) {
   if (!client_) {
-    PushNotice(2, L"核心未运行");
+    PushNotice(2, i18n::T("notice.core_not_running"));
     return;
   }
   const ApiResult r = client_->SelectProxy(group, node);
   if (!r.ok) {
-    PushNotice(3, L"切换节点失败：" + toWide(r.error));
+    PushNotice(3, i18n::TF("notice.node_switch_failed", { toWide(r.error) }));
     return;
   }
   {
@@ -614,7 +614,7 @@ void AppController::SelectProxyInternal(const std::wstring& group, const std::ws
     for (const auto& t : targets) client_->SelectProxy(t, node);
   }
   RefreshProxiesInternal();
-  PushNotice(1, L"已切换到 " + node, 0, 5000);
+  PushNotice(1, i18n::TF("notice.node_switched", { node }), 0, 5000);
 }
 
 void AppController::TestDelayInternal(const std::wstring& name) {
@@ -670,7 +670,7 @@ void AppController::TestGroupDelayInternal(const std::wstring& group) {
               testing_group_.clear();
             }
             // 完成提示只在「代理」页（scope=0）显示，5 秒后自动消失
-            PushNotice(1, L"测速完成：" + group + L"（" + std::to_wstring(total) + L" 个节点）", 0, 5000);
+            PushNotice(1, i18n::TF("notice.latency_done", { group, std::to_wstring(total) }), 0, 5000);
           });
         }
       }
@@ -681,7 +681,7 @@ void AppController::TestGroupDelayInternal(const std::wstring& group) {
 // ===================== 内核（mihomo）版本检查 / 下载 / 安装 =====================
 void AppController::CheckCoreFileAndVersion() {
   const std::wstring path = ResolveCorePath();
-  const bool exists = FileExists(path);
+  const bool exists = fileExists(path);
   std::wstring ver;
   if (exists) {
     std::wstring out;
@@ -709,437 +709,12 @@ void AppController::CheckCoreFileAndVersion() {
   if (core_update_state_ == 7) core_update_state_ = 0;
 }
 
-void AppController::CheckCoreUpdateInternal(bool manual) {
-  {
-    std::lock_guard<std::mutex> lk(mu_);
-    if (core_update_state_ == 4 || core_update_state_ == 6) return;
-    core_update_state_ = 1;
-    core_update_msg_.clear();
-  }
-  // 网络查询放到独立线程，避免卡住 worker（核心启停/选节点等命令照常响应）
-  std::thread([this, manual] {
-    const std::wstring proxy = UpdateProxy();
-    CoreReleaseInfo info;
-    std::wstring err;
-    bool ok = FetchLatestCoreRelease(&info, &err, proxy);
-    if (!ok && !proxy.empty()) ok = FetchLatestCoreRelease(&info, &err, L"");
-    Post([this, manual, ok, info, err] {
-      bool notify = false;
-      {
-        std::lock_guard<std::mutex> lk(mu_);
-        if (!ok) {
-          if (manual) {
-            core_update_state_ = 8;
-            core_update_msg_ = err;
-          } else {
-            core_update_state_ = core_file_exists_ ? 0 : 7;
-            core_update_msg_.clear();
-          }
-          return;
-        }
-        core_latest_tag_ = info.tag;
-        core_update_asset_id_ = info.asset_id;
-        core_update_size_ = info.size;
-        core_update_msg_.clear();
-        if (!core_file_exists_) {
-          core_update_state_ = 7;
-        } else if (IsNewerVersion(info.tag, core_version_)) {
-          core_update_state_ = 3;
-          notify = !manual;
-        } else {
-          core_update_state_ = 2;
-        }
-      }
-      if (notify) PushNotice(1, L"发现内核新版本 " + info.tag + L"，可在 设置 → 核心版本 下载更新", -1, 8000);
-    });
-  }).detach();
-}
-
-void AppController::DownloadCoreUpdateInternal() {
-  std::wstring tag;
-  long long id = 0;
-  {
-    std::lock_guard<std::mutex> lk(mu_);
-    if (core_update_state_ != 3 && core_update_state_ != 7) return;
-    tag = core_latest_tag_;
-    id = core_update_asset_id_;
-    core_update_state_ = 4;
-    core_update_done_ = 0;
-    core_update_msg_.clear();
-  }
-  const std::wstring dir = data_dir_ + L"\\core-update";
-  std::thread([this, tag, id, dir] {
-    const std::wstring proxy = UpdateProxy();
-    std::wstring err;
-    long long asset_id = id;
-    std::wstring tagv = tag;
-    if (asset_id == 0) {
-      CoreReleaseInfo info;
-      if (!FetchLatestCoreRelease(&info, &err, proxy) && (proxy.empty() || !FetchLatestCoreRelease(&info, &err, L""))) {
-        Post([this, err] {
-          std::lock_guard<std::mutex> lk(mu_);
-          core_update_state_ = 8;
-          core_update_msg_ = err;
-        });
-        return;
-      }
-      asset_id = info.asset_id;
-      tagv = info.tag;
-      std::lock_guard<std::mutex> lk(mu_);
-      core_latest_tag_ = tagv;
-      core_update_asset_id_ = asset_id;
-      core_update_size_ = info.size;
-    }
-    CreateDirectoryW(dir.c_str(), nullptr);
-    const std::wstring zip = dir + L"\\mihomo-" + tagv + L".zip";
-    const bool dl = DownloadCoreAsset(asset_id, zip,
-                                      [this](long long done, long long total) {
-                                        std::lock_guard<std::mutex> lk(mu_);
-                                        core_update_done_ = done;
-                                        if (total > 0) core_update_size_ = total;
-                                      },
-                                      &err, proxy);
-    if (!dl) {
-      Post([this, err] {
-        std::lock_guard<std::mutex> lk(mu_);
-        core_update_state_ = 8;
-        core_update_msg_ = err;
-      });
-      return;
-    }
-    const std::wstring ex = dir + L"\\extract-" + tagv;
-    if (!ExtractZipWithTar(zip, ex, &err)) {
-      Post([this, err] {
-        std::lock_guard<std::mutex> lk(mu_);
-        core_update_state_ = 8;
-        core_update_msg_ = err;
-      });
-      return;
-    }
-    std::wstring exe;
-    WIN32_FIND_DATAW fd{};
-    HANDLE fh = FindFirstFileW((ex + L"\\*.exe").c_str(), &fd);
-    if (fh != INVALID_HANDLE_VALUE) {
-      exe = ex + L"\\" + fd.cFileName;
-      FindClose(fh);
-    }
-    if (exe.empty()) {
-      Post([this] {
-        std::lock_guard<std::mutex> lk(mu_);
-        core_update_state_ = 8;
-        core_update_msg_ = L"解压后未找到内核可执行文件";
-      });
-      return;
-    }
-    std::wstring out;
-    unsigned long code = 1;
-    if (!RunCapture(L"\"" + exe + L"\" -v", &out, &code) || code != 0) {
-      Post([this] {
-        std::lock_guard<std::mutex> lk(mu_);
-        core_update_state_ = 8;
-        core_update_msg_ = L"内核校验失败：无法运行 -v";
-      });
-      return;
-    }
-    int a[3]{}, b[3]{};
-    if (!ParseVersionTriple(out, a) || !ParseVersionTriple(tagv, b) || a[0] != b[0] || a[1] != b[1] || a[2] != b[2]) {
-      Post([this] {
-        std::lock_guard<std::mutex> lk(mu_);
-        core_update_state_ = 8;
-        core_update_msg_ = L"内核校验失败：版本不符";
-      });
-      return;
-    }
-    Post([this, exe, tagv] {
-      {
-        std::lock_guard<std::mutex> lk(mu_);
-        core_pending_exe_ = exe;
-        core_update_state_ = 5;
-        core_update_done_ = core_update_size_;
-      }
-      PushNotice(1, L"内核 " + tagv + L" 已下载并校验，可在 设置 → 核心版本 安装", -1, 8000);
-    });
-  }).detach();
-}
-
-void AppController::InstallCoreUpdateInternal() {
-  std::wstring tag, pending;
-  bool tun = false;
-  {
-    std::lock_guard<std::mutex> lk(mu_);
-    if (core_update_state_ != 5) return;
-    tun = settings_.tun;
-    tag = core_latest_tag_;
-    pending = core_pending_exe_;
-  }
-  if (tun) {
-    std::lock_guard<std::mutex> lk(mu_);
-    core_update_msg_ = L"TUN 开启中，请先关闭 TUN 再安装";
-    return;
-  }
-  if (pending.empty()) return;
-  {
-    std::lock_guard<std::mutex> lk(mu_);
-    core_update_state_ = 6;
-    core_update_msg_.clear();
-  }
-  auto fail = [this](const std::wstring& msg) {
-    std::lock_guard<std::mutex> lk(mu_);
-    core_update_state_ = 8;
-    core_update_msg_ = msg;
-  };
-  if (GetEnvironmentVariableW(L"CVN_CORE_PATH", nullptr, 0) > 0) {
-    fail(L"已通过 CVN_CORE_PATH 指定内核，跳过替换");
-    return;
-  }
-  const std::wstring target = ResolveCorePath();
-  CoreState st;
-  bool keep_sysproxy = false;
-  { std::lock_guard<std::mutex> lk(mu_); st = state_; keep_sysproxy = settings_.system_proxy; }
-  const bool was_running = (st == CoreState::Running && client_);
-  if (was_running) StopCoreInternal();
-  const std::wstring bak = target + L".bak";
-  bool ok = true;
-  if (FileExists(target)) {
-    if (!MoveFileExW(target.c_str(), bak.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) ok = false;
-  }
-  if (ok && !CopyFileW(pending.c_str(), target.c_str(), FALSE)) ok = false;
-  if (!ok) {
-    if (FileExists(bak) && !FileExists(target)) MoveFileExW(bak.c_str(), target.c_str(), MOVEFILE_REPLACE_EXISTING);
-    fail(L"替换内核文件失败（文件可能被占用）");
-    if (was_running) {
-      { std::lock_guard<std::mutex> lk(mu_); settings_.system_proxy = keep_sysproxy; }
-      StartCoreInternal();
-    }
-    return;
-  }
-  {
-    std::lock_guard<std::mutex> lk(mu_);
-    core_version_ = tag;
-    core_update_state_ = 2;
-    core_update_msg_.clear();
-    core_pending_exe_.clear();
-  }
-  PushNotice(1, L"内核已更新到 " + tag, -1, 8000);
-  if (was_running) {
-    // StopCoreInternal 会关掉系统代理；重启核心前恢复用户原来的系统代理开关
-    { std::lock_guard<std::mutex> lk(mu_); settings_.system_proxy = keep_sysproxy; }
-    StartCoreInternal();
-  }
-}
-
-void AppController::CheckCoreUpdate(bool manual) { Post([this, manual] { CheckCoreUpdateInternal(manual); }); }
-void AppController::DownloadCoreUpdate() { Post([this] { DownloadCoreUpdateInternal(); }); }
-void AppController::InstallCoreUpdate() { Post([this] { InstallCoreUpdateInternal(); }); }
-void AppController::CheckGeoUpdate(bool manual) { Post([this, manual] { CheckGeoUpdateInternal(manual); }); }
-void AppController::UpdateGeoData() { Post([this] { UpdateGeoDataInternal(); }); }
-
-// 更新下载走内核混合端口代理（内核运行时），否则直连
-std::wstring AppController::UpdateProxy() const {
-  std::lock_guard<std::mutex> lk(mu_);
-  if (state_ == CoreState::Running && settings_.mixed_port > 0) {
-    return L"127.0.0.1:" + std::to_wstring(settings_.mixed_port);
-  }
-  return L"";
-}
-
-// GeoIP 数据（MetaCubeX/meta-rules-dat）：本地文件大小与最新 release 资产大小比对判断是否有更新
-void AppController::CheckGeoUpdateInternal(bool manual) {
-  {
-    std::lock_guard<std::mutex> lk(mu_);
-    if (geo_update_state_ == 4) return;
-    geo_update_state_ = 1;
-    geo_update_msg_.clear();
-  }
-  const std::wstring dir = data_dir_;
-  std::thread([this, manual, dir] {
-    const std::wstring proxy = UpdateProxy();
-    GeoReleaseInfo info;
-    std::wstring err;
-    bool ok = FetchLatestGeoRelease(&info, &err, proxy);
-    if (!ok && !proxy.empty()) ok = FetchLatestGeoRelease(&info, &err, L"");
-    bool up_to_date = false;
-    if (ok) {
-      auto fsz = [](const std::wstring& p) -> long long {
-        WIN32_FILE_ATTRIBUTE_DATA d{};
-        if (!GetFileAttributesExW(p.c_str(), GetFileExInfoStandard, &d)) return -1;
-        return (static_cast<long long>(d.nFileSizeHigh) << 32) | d.nFileSizeLow;
-      };
-      const long long c = fsz(dir + L"\\Country.mmdb");
-      const long long m = fsz(dir + L"\\geoip.metadb");
-      const long long g = fsz(dir + L"\\geoip.dat");
-      const long long s = fsz(dir + L"\\geosite.dat");
-      up_to_date = (c == info.geoip_metadb_size || m == info.geoip_metadb_size) && g == info.geoip_dat_size &&
-                   s == info.geosite_dat_size;
-    }
-    Post([this, manual, ok, info, err, up_to_date] {
-      bool notify = false;
-      {
-        std::lock_guard<std::mutex> lk(mu_);
-        if (!ok) {
-          if (manual) {
-            geo_update_state_ = 5;
-            geo_update_msg_ = err;
-          } else {
-            geo_update_state_ = 0;
-            geo_update_msg_.clear();
-          }
-          return;
-        }
-        geo_latest_version_ = info.published;
-        geo_asset_geoip_dat_ = info.geoip_dat_id;
-        geo_asset_geosite_dat_ = info.geosite_dat_id;
-        geo_asset_geoip_metadb_ = info.geoip_metadb_id;
-        geo_size_geoip_dat_ = info.geoip_dat_size;
-        geo_size_geosite_dat_ = info.geosite_dat_size;
-        geo_size_geoip_metadb_ = info.geoip_metadb_size;
-        geo_update_msg_.clear();
-        if (up_to_date) {
-          geo_update_state_ = 2;
-        } else {
-          geo_update_state_ = 3;
-          notify = !manual;
-        }
-      }
-      if (notify) PushNotice(1, L"发现 GeoIP 数据更新（" + info.published + L"），可在 设置 → GeoIP 数据 更新", -1, 8000);
-    });
-  }).detach();
-}
-
-void AppController::UpdateGeoDataInternal() {
-  std::wstring ver;
-  long long id_geo = 0, id_site = 0, id_mmdb = 0, sz_geo = 0, sz_site = 0, sz_mmdb = 0;
-  {
-    std::lock_guard<std::mutex> lk(mu_);
-    if (geo_update_state_ == 4) return;
-    geo_update_state_ = 4;
-    geo_update_done_ = 0;
-    geo_update_total_ = 0;
-    geo_update_msg_.clear();
-    ver = geo_latest_version_;
-    id_geo = geo_asset_geoip_dat_;
-    id_site = geo_asset_geosite_dat_;
-    id_mmdb = geo_asset_geoip_metadb_;
-    sz_geo = geo_size_geoip_dat_;
-    sz_site = geo_size_geosite_dat_;
-    sz_mmdb = geo_size_geoip_metadb_;
-  }
-  const std::wstring dir = data_dir_;
-  const std::wstring tmp = dir + L"\\geo-update";
-  std::thread([this, dir, tmp, ver, id_geo, id_site, id_mmdb, sz_geo, sz_site, sz_mmdb] {
-    auto fail = [this](const std::wstring& msg) {
-      std::lock_guard<std::mutex> lk(mu_);
-      geo_update_state_ = 5;
-      geo_update_msg_ = msg;
-    };
-    std::wstring v = ver;
-    long long a = id_geo, b = id_site, c = id_mmdb, sa = sz_geo, sb = sz_site, sc = sz_mmdb;
-    const std::wstring proxy = UpdateProxy();
-    if (a == 0 || b == 0 || c == 0) {
-      GeoReleaseInfo info;
-      std::wstring err;
-      if (!FetchLatestGeoRelease(&info, &err, proxy) && (proxy.empty() || !FetchLatestGeoRelease(&info, &err, L""))) {
-        fail(err);
-        return;
-      }
-      v = info.published;
-      a = info.geoip_dat_id;
-      b = info.geosite_dat_id;
-      c = info.geoip_metadb_id;
-      sa = info.geoip_dat_size;
-      sb = info.geosite_dat_size;
-      sc = info.geoip_metadb_size;
-      std::lock_guard<std::mutex> lk(mu_);
-      geo_latest_version_ = v;
-      geo_asset_geoip_dat_ = a;
-      geo_asset_geosite_dat_ = b;
-      geo_asset_geoip_metadb_ = c;
-      geo_size_geoip_dat_ = sa;
-      geo_size_geosite_dat_ = sb;
-      geo_size_geoip_metadb_ = sc;
-    }
-    CreateDirectoryW(tmp.c_str(), nullptr);
-    {
-      std::lock_guard<std::mutex> lk(mu_);
-      geo_update_total_ = sa + sb + sc;
-    }
-    struct Job { long long id; const wchar_t* name; long long size; };
-    const Job jobs[3] = { { a, L"geoip.dat", sa }, { b, L"geosite.dat", sb }, { c, L"geoip.metadb", sc } };
-    long long base = 0;
-    for (const Job& j : jobs) {
-      const std::wstring dest = tmp + L"\\" + j.name;
-      DeleteFileW(dest.c_str());
-      std::wstring err;
-      const bool ok = DownloadReleaseAsset(
-          L"MetaCubeX/meta-rules-dat", j.id, dest,
-          [this, base](long long done, long long) {
-            std::lock_guard<std::mutex> lk(mu_);
-            geo_update_done_ = base + done;
-          },
-          &err, proxy);
-      if (!ok) {
-        fail(err);
-        return;
-      }
-      WIN32_FILE_ATTRIBUTE_DATA d{};
-      long long got = -1;
-      if (GetFileAttributesExW(dest.c_str(), GetFileExInfoStandard, &d)) {
-        got = (static_cast<long long>(d.nFileSizeHigh) << 32) | d.nFileSizeLow;
-      }
-      if (j.size > 0 && got != j.size) {
-        fail(L"下载文件大小不符：" + std::wstring(j.name));
-        return;
-      }
-      base += (got > 0 ? got : j.size);
-      {
-        std::lock_guard<std::mutex> lk(mu_);
-        geo_update_done_ = base;
-      }
-    }
-    // 安装回到 worker 线程：停核心 → 替换 → 重启核心
-    Post([this, dir, tmp, v] {
-      CoreState st;
-      bool keep_sysproxy = false;
-      { std::lock_guard<std::mutex> lk(mu_); st = state_; keep_sysproxy = settings_.system_proxy; }
-      const bool was_running = (st == CoreState::Running && client_);
-      if (was_running) StopCoreInternal();
-      bool ok = true;
-      if (!CopyFileW((tmp + L"\\geoip.dat").c_str(), (dir + L"\\geoip.dat").c_str(), FALSE)) ok = false;
-      if (ok && !CopyFileW((tmp + L"\\geosite.dat").c_str(), (dir + L"\\geosite.dat").c_str(), FALSE)) ok = false;
-      if (ok && !CopyFileW((tmp + L"\\geoip.metadb").c_str(), (dir + L"\\Country.mmdb").c_str(), FALSE)) ok = false;
-      if (!ok) {
-        {
-          std::lock_guard<std::mutex> lk(mu_);
-          geo_update_state_ = 5;
-          geo_update_msg_ = L"替换 GeoIP 文件失败（文件可能被占用）";
-        }
-        if (was_running) {
-          { std::lock_guard<std::mutex> lk(mu_); settings_.system_proxy = keep_sysproxy; }
-          StartCoreInternal();
-        }
-        return;
-      }
-      DeleteFileW((dir + L"\\geoip.metadb").c_str());  // 统一用 Country.mmdb
-      {
-        std::lock_guard<std::mutex> lk(mu_);
-        geo_update_state_ = 2;
-        geo_update_msg_.clear();
-      }
-      PushNotice(1, L"GeoIP 数据已更新（" + v + L"）", -1, 8000);
-      if (was_running) {
-        { std::lock_guard<std::mutex> lk(mu_); settings_.system_proxy = keep_sysproxy; }
-        StartCoreInternal();
-      }
-    });
-  }).detach();
-}
-
 void AppController::SetSystemProxyInternal(bool on) {
   CoreState st;
   { std::lock_guard<std::mutex> lk(mu_); st = state_; }
   if (on) {
     if (st != CoreState::Running) {
-      PushNotice(2, L"核心未运行，无法开启系统代理");
+      PushNotice(2, i18n::T("notice.sysproxy_core_not_running"));
       return;
     }
     if (headless_) {
@@ -1152,7 +727,7 @@ void AppController::SetSystemProxyInternal(bool on) {
         settings_.system_proxy_bypass.empty() ? SysProxy::DefaultBypass() : settings_.system_proxy_bypass;
     const ApiResult r = SysProxy::Enable(L"127.0.0.1", settings_.mixed_port, bypass);
     if (!r.ok) {
-      PushNotice(3, L"设置系统代理失败：" + toWide(r.error));
+      PushNotice(3, i18n::TF("notice.sysproxy_set_failed", { toWide(r.error) }));
       return;
     }
     {
@@ -1160,7 +735,7 @@ void AppController::SetSystemProxyInternal(bool on) {
       settings_.system_proxy = true;
       saveSettings(data_dir_, settings_);
     }
-    PushNotice(1, L"系统代理已开启");
+    PushNotice(1, i18n::T("notice.sysproxy_on"));
   } else {
     if (!headless_) {
       SysProxy::Disable();
@@ -1171,20 +746,20 @@ void AppController::SetSystemProxyInternal(bool on) {
       settings_.system_proxy = false;
       saveSettings(data_dir_, settings_);
     }
-    PushNotice(1, L"系统代理已关闭");
+    PushNotice(1, i18n::T("notice.sysproxy_off"));
   }
 }
 
 void AppController::SetTunInternal(bool on) {
   if (on) {
     if (service_state_ != 3) {
-      PushNotice(2, L"TUN 需要先安装服务，请在 设置 → TUN 模式 右侧点击「安装服务」");
+      PushNotice(2, i18n::T("notice.tun_need_service"));
       return;
     }
     CoreState st;
     { std::lock_guard<std::mutex> lk(mu_); st = state_; }
     if (st != CoreState::Running) {
-      PushNotice(2, L"核心未运行，无法开启 TUN");
+      PushNotice(2, i18n::T("notice.tun_core_not_running"));
       return;
     }
     StopTraffic();
@@ -1203,7 +778,7 @@ void AppController::SetTunInternal(bool on) {
     }
     RuntimeResult rr = buildRuntimeConfig(settings_, profiles_, data_dir_);
     if (!rr.ok) {
-      PushNotice(3, L"开启 TUN 失败：" + rr.error);
+      PushNotice(3, i18n::TF("notice.tun_on_failed", { rr.error }));
       std::lock_guard<std::mutex> lk(mu_);
       settings_.tun = false;
       saveSettings(data_dir_, settings_);
@@ -1229,7 +804,7 @@ void AppController::SetTunInternal(bool on) {
         }
         StartTraffic();
         RefreshProxiesInternal();
-        PushNotice(1, L"TUN 已开启");
+        PushNotice(1, i18n::T("notice.tun_on"));
         return;
       }
       sr = ApiResult::Fail("controller not ready");
@@ -1240,7 +815,7 @@ void AppController::SetTunInternal(bool on) {
       settings_.tun = false;
       saveSettings(data_dir_, settings_);
     }
-    PushNotice(3, L"开启 TUN 失败，已回退普通模式：" + toWide(sr.error));
+    PushNotice(3, i18n::TF("notice.tun_on_failed_fallback", { toWide(sr.error) }));
     StartCoreInternal();
   } else {
     if (running_via_service_) {
@@ -1254,7 +829,7 @@ void AppController::SetTunInternal(bool on) {
         settings_.tun = false;
         saveSettings(data_dir_, settings_);
       }
-      PushNotice(1, L"TUN 已关闭");
+      PushNotice(1, i18n::T("notice.tun_off"));
       StartCoreInternal();
     } else {
       std::lock_guard<std::mutex> lk(mu_);
@@ -1279,12 +854,15 @@ void AppController::ApplySettingsInternal(const Settings& s) {
     settings_ = merged;
     saveSettings(data_dir_, settings_);
   }
+  if (i18n::NormalizeLanguage(merged.language) != i18n::CurrentLanguage()) {
+    i18n::Load(data_dir_, merged.language);  // 语言切换立即生效
+  }
   if (sysChanged) SetSystemProxyInternal(s.system_proxy);
   if (tunChanged) SetTunInternal(s.tun);
   if (!headless_ && merged.auto_launch != old.auto_launch) {
-    const std::wstring exe = exe_dir_ + L"\\ClashVergeNative.exe";
+    const std::wstring exe = exe_dir_ + L"\\ClashVergeSlim.exe";
     const ApiResult r = AutoStart::SetEnabled(merged.auto_launch, exe);
-    if (!r.ok) PushNotice(3, L"设置开机自启失败：" + toWide(r.error));
+    if (!r.ok) PushNotice(3, i18n::TF("notice.autostart_failed", { toWide(r.error) }));
   }
   const bool runtimeChanged = merged.mixed_port != old.mixed_port || merged.allow_lan != old.allow_lan ||
                               merged.tun_stack != old.tun_stack || merged.mode != old.mode ||
@@ -1294,7 +872,7 @@ void AppController::ApplySettingsInternal(const Settings& s) {
     CoreState st;
     { std::lock_guard<std::mutex> lk(mu_); st = state_; }
     if (st == CoreState::Running && running_via_service_) {
-      PushNotice(2, L"TUN 运行中，端口/TUN 栈修改将在下次启动生效");
+      PushNotice(2, i18n::T("notice.tun_restart_needed"));
     } else if (st == CoreState::Running && client_) {
       ReloadCurrentProfileInternal();
     }
@@ -1332,13 +910,13 @@ void AppController::ImportProfileUrlInternal(const std::wstring& url) {
   std::wstring uid, err;
   std::wstring autoName = UrlHostOf(url);
   if (!importFromUrl(data_dir_, profiles_, url, autoName, &uid, &err)) {
-    PushNotice(3, L"导入失败：" + err);
+    PushNotice(3, i18n::TF("notice.import_failed", { err }));
     return;
   }
   saveProfiles(data_dir_, profiles_);
   setCurrent(profiles_, uid);
   saveProfiles(data_dir_, profiles_);
-  PushNotice(1, L"订阅已导入");
+  PushNotice(1, i18n::T("notice.sub_imported"));
   ReloadCurrentProfileInternal();
 }
 
@@ -1346,13 +924,13 @@ void AppController::ImportProfileFileInternal(const std::wstring& path) {
   if (path.empty()) return;
   std::wstring uid, err;
   if (!importFromFile(data_dir_, profiles_, path, L"", &uid, &err)) {
-    PushNotice(3, L"导入失败：" + err);
+    PushNotice(3, i18n::TF("notice.import_failed", { err }));
     return;
   }
   saveProfiles(data_dir_, profiles_);
   if (profiles_.current.empty()) setCurrent(profiles_, uid);
   saveProfiles(data_dir_, profiles_);
-  PushNotice(1, L"已导入本地配置");
+  PushNotice(1, i18n::T("notice.local_imported"));
   if (profiles_.current == uid) ReloadCurrentProfileInternal();
 }
 
@@ -1368,11 +946,11 @@ void AppController::UpdateProfileInternal(const std::wstring& uid) {
     updating_uids_.erase(std::remove(updating_uids_.begin(), updating_uids_.end(), uid), updating_uids_.end());
   }
   if (!ok) {
-    PushNotice(3, L"更新失败：" + err);
+    PushNotice(3, i18n::TF("notice.update_failed", { err }));
     return;
   }
   saveProfiles(data_dir_, profiles_);
-  PushNotice(1, L"订阅已更新");
+  PushNotice(1, i18n::T("notice.sub_updated"));
   if (uid == profiles_.current) ReloadCurrentProfileInternal();
 }
 
@@ -1407,7 +985,7 @@ void AppController::UpdateProfileMetaInternal(const std::wstring& uid, const std
       p.allow_auto_update = auto_update_minutes > 0;
     }
     saveProfiles(data_dir_, profiles_);
-    PushNotice(1, L"订阅信息已保存");
+    PushNotice(1, i18n::T("notice.sub_info_saved"));
     return;
   }
 }
@@ -1418,14 +996,14 @@ void AppController::UpdateProfileContentInternal(const std::wstring& uid, const 
   const std::string body = toUtf8(content);
   std::wstring err;
   if (!validateSubscriptionYaml(body, &err)) {
-    PushNotice(3, L"保存失败：" + err);
+    PushNotice(3, i18n::TF("notice.save_failed", { err }));
     return;
   }
   if (!writeFileAtomic(profileFilePath(data_dir_, *p), body, &err)) {
-    PushNotice(3, L"保存失败：" + err);
+    PushNotice(3, i18n::TF("notice.save_failed", { err }));
     return;
   }
-  PushNotice(1, L"订阅内容已保存");
+  PushNotice(1, i18n::T("notice.sub_content_saved"));
   if (uid == profiles_.current) ReloadCurrentProfileInternal();
 }
 
@@ -1441,7 +1019,7 @@ std::wstring AppController::ReadProfileContent(const std::wstring& uid) const {
 void AppController::SetCurrentProfileInternal(const std::wstring& uid) {
   if (!setCurrent(profiles_, uid)) return;
   saveProfiles(data_dir_, profiles_);
-  PushNotice(1, L"已切换订阅");
+  PushNotice(1, i18n::T("notice.sub_switched"));
   ReloadCurrentProfileInternal();
 }
 
@@ -1449,11 +1027,11 @@ void AppController::RemoveProfileInternal(const std::wstring& uid) {
   const bool was_current = (profiles_.current == uid);
   std::wstring err;
   if (!removeProfile(data_dir_, profiles_, uid, &err)) {
-    PushNotice(3, L"删除失败：" + err);
+    PushNotice(3, i18n::TF("notice.delete_failed", { err }));
     return;
   }
   saveProfiles(data_dir_, profiles_);
-  PushNotice(1, L"已删除订阅");
+  PushNotice(1, i18n::T("notice.sub_deleted"));
   if (was_current) {
     // 删掉当前订阅后：有下一个订阅就切过去；一个都不剩时也保持内核运行（空配置直连）
     CoreState st;
@@ -1464,33 +1042,33 @@ void AppController::RemoveProfileInternal(const std::wstring& uid) {
 
 void AppController::InstallServiceInternal() {
   const std::wstring svc = exe_dir_ + L"\\verge-svc.exe";
-  if (!FileExists(svc)) {
-    PushNotice(3, L"找不到 verge-svc.exe");
+  if (!fileExists(svc)) {
+    PushNotice(3, i18n::T("notice.svc_exe_missing"));
     return;
   }
   const ApiResult r = ServiceClient::Install(svc);
   if (!r.ok) {
-    PushNotice(3, L"安装服务失败：" + toWide(r.error));
+    PushNotice(3, i18n::TF("notice.svc_install_failed", { toWide(r.error) }));
     return;
   }
   service_state_ = ServiceClient::QueryServiceState();
-  PushNotice(1, L"服务已安装");
+  PushNotice(1, i18n::T("notice.svc_installed"));
 }
 
 void AppController::UninstallServiceInternal() {
   const std::wstring svc = exe_dir_ + L"\\verge-svc.exe";
-  if (!FileExists(svc)) {
-    PushNotice(3, L"找不到 verge-svc.exe");
+  if (!fileExists(svc)) {
+    PushNotice(3, i18n::T("notice.svc_exe_missing"));
     return;
   }
   if (running_via_service_ || settings_.tun) SetTunInternal(false);
   const ApiResult r = ServiceClient::Uninstall(svc);
   if (!r.ok) {
-    PushNotice(3, L"卸载服务失败：" + toWide(r.error));
+    PushNotice(3, i18n::TF("notice.svc_uninstall_failed", { toWide(r.error) }));
     return;
   }
   service_state_ = ServiceClient::QueryServiceState();
-  PushNotice(1, L"服务已卸载");
+  PushNotice(1, i18n::T("notice.svc_uninstalled"));
 }
 
 // ---- public async commands ----
@@ -1577,6 +1155,15 @@ AppSnapshot AppController::Snapshot() const {
   s.geo_update_total = geo_update_total_;
   s.geo_update_progress =
       geo_update_total_ > 0 ? static_cast<float>(geo_update_done_) / static_cast<float>(geo_update_total_) : 0.0f;
+  s.app_update_state = app_update_state_;
+  s.app_latest_version = app_latest_version_;
+  s.app_release_url = app_release_url_;
+  s.app_update_msg = app_update_msg_;
+  s.app_update_done = app_update_done_;
+  s.app_update_total = app_update_size_;
+  s.app_update_progress =
+      app_update_size_ > 0 ? static_cast<float>(app_update_done_) / static_cast<float>(app_update_size_) : 0.0f;
+  s.exit_requested = exit_requested_;
   s.mode = settings_.mode;
   s.system_proxy = settings_.system_proxy;
   s.tun = settings_.tun;
@@ -1641,4 +1228,4 @@ AppSnapshot AppController::Snapshot() const {
   return s;
 }
 
-}  // namespace cvn
+}  // namespace cvs

@@ -11,7 +11,7 @@ using winrt::Microsoft::Graphics::Canvas::CanvasDrawingSession;
 using winrt::Microsoft::Graphics::Canvas::CanvasSwapChain;
 using winrt::Microsoft::Graphics::Canvas::DeviceState;
 
-namespace cvn {
+namespace cvs {
 
 namespace {
 
@@ -56,14 +56,14 @@ DpiInfo RenderHost::ComputeDpi(UINT dpi) {
   float sys = dpi ? static_cast<float>(dpi) / 96.0f : 1.0f;
   if (sys < 1.0f) sys = 1.0f;
   float snap = std::max(1.0f, PyRound(sys));
-  int roundEnv = EnvInt(L"CVN_ROUND", -1);
+  int roundEnv = EnvInt(L"CVS_ROUND", -1);
   bool rounded = roundEnv >= 0 ? (roundEnv == 1) : ((sys - static_cast<int>(sys)) >= 0.75f);
   float defFont = rounded ? (1.15f * sys / snap) : 1.15f;
   DpiInfo info;
   info.systemScale = sys;
   info.rounded = rounded;
   info.renderScale = rounded ? snap : sys;
-  info.fontScale = EnvFloat(L"CVN_FONT_SCALE", defFont * theme::UI_FONT_BOOST);
+  info.fontScale = EnvFloat(L"CVS_FONT_SCALE", defFont * theme::UI_FONT_BOOST);
   return info;
 }
 
@@ -366,4 +366,4 @@ bool RenderHost::RenderToPixels(const DrawFn& draw, std::vector<uint8_t>* outBgr
   return ok;
 }
 
-}  // namespace cvn
+}  // namespace cvs

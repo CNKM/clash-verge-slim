@@ -4,11 +4,11 @@
 
 #include "autostart.h"
 
-namespace cvn {
+namespace cvs {
 namespace {
 
 constexpr const wchar_t* kRunKey = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-constexpr const wchar_t* kValueName = L"ClashVergeNative";
+constexpr const wchar_t* kValueName = L"ClashVergeSlim";
 
 std::string WinErr(DWORD err) {
     wchar_t* buf = nullptr;
@@ -69,4 +69,4 @@ bool AutoStart::IsEnabled() {
     return size > sizeof(wchar_t);
 }
 
-}  // namespace cvn
+}  // namespace cvs

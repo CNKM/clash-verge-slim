@@ -1,9 +1,9 @@
 # T01 端到端测试报告
 
 - 日期：2026-12-25 00:38（Asia/Shanghai）
-- 被测产物：`build\ClashVergeNative.exe`（debug 构建，1,170,944 B 级别，`/O2 /MT`，未加 `/DNDEBUG`）
+- 被测产物：`build\ClashVergeSlim.exe`（debug 构建，1,170,944 B 级别，`/O2 /MT`，未加 `/DNDEBUG`）
 - 测试脚本：`tests\T01\run_e2e.cmd` → `run_e2e.ps1`
-- 沙箱：`F:\VAI\home\temp\clash-verge-plan\sandbox-T01`（`CVN_APP_DIR` 覆盖；混合端口 17897，控制器 19097）
+- 沙箱：`F:\VAI\home\temp\clash-verge-plan\sandbox-T01`（`CVS_APP_DIR` 覆盖；混合端口 17897，控制器 19097）
 - 订阅样本：`F:\VAI\home\temp\clash-verge-plan\sandbox-sub\sub.yaml`（真实订阅，186 KB，含“拉取于”/8.8.8.8 假节点；未写入任何报告）
 
 ## 结果：ALL PASS（21/21）
@@ -18,7 +18,7 @@
 | 假节点前缀“拉取于”已过滤、server 8.8.8.8 已过滤 | PASS |
 | 过滤后代理节点数 = 71（源 72 → 71） | PASS |
 | `--selftest` 退出码 0（3,027 ms）、selftest.png 生成、日志 `capture=ok` | PASS |
-| 退出后无 ClashVergeNative / verge-mihomo / verge-svc 残留进程 | PASS |
+| 退出后无 ClashVergeSlim / verge-mihomo / verge-svc 残留进程 | PASS |
 | 测试端口 17897 / 19097 已释放 | PASS |
 
 ## 视觉核验（image_recognition）

@@ -22,7 +22,7 @@ procs           : 0
 
 | 步骤 | 结果 | 证据 / 备注 |
 | --- | --- | --- |
-| 1 安装服务（管理员，UAC） | 通过 | `sc query ClashVergeNativeSvc` = RUNNING；`run_tun_check.cmd pipe` 返回 `ping` 含 `"mode":"service"`；`status` ok |
+| 1 安装服务（管理员，UAC） | 通过 | `sc query ClashVergeSlimSvc` = RUNNING；`run_tun_check.cmd pipe` 返回 `ping` 含 `"mode":"service"`；`status` ok |
 | 系统代理开关（用户手点） | 通过 | `ProxyEnable=1`、`system_proxy: true` + 通知条；随后复位为 `ProxyEnable=0`、`ProxyServer` 回 `127.0.0.1:7897` |
 | 2 开 TUN（应用内，设置页 TUN 行） | 通过 | 20:36:48 `settings.yaml tun: true`；`service.log`：`staged core=…\verge-mihomo.exe`、`core started pid=6640`；适配器 `Meta`（Meta Tunnel）Up，ifIndex 37 |
 | 3 关 TUN（应用内） | 通过（较慢） | 20:42:37 `service.log core stopped pid=6640`；适配器消失；`tun: false`；核心回到普通用户进程（verge-mihomo owner XDAPC\XDA） |

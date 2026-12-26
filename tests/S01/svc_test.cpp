@@ -73,7 +73,7 @@ static bool Request(HANDLE pipe, const json& req, json& resp) {
 static HANDLE ConnectPipe(int timeoutMs) {
     ULONGLONG start = GetTickCount64();
     for (;;) {
-        HANDLE h = CreateFileW(L"\\\\.\\pipe\\clash-verge-native-svc", GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+        HANDLE h = CreateFileW(L"\\\\.\\pipe\\clash-verge-slim-svc", GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
         if (h != INVALID_HANDLE_VALUE) return h;
         if ((int)(GetTickCount64() - start) > timeoutMs) return INVALID_HANDLE_VALUE;
         Sleep(100);
@@ -81,7 +81,7 @@ static HANDLE ConnectPipe(int timeoutMs) {
 }
 
 static DWORD HttpGetStatus(int port, const wchar_t* path, const wchar_t* bearer) {
-    HINTERNET ses = WinHttpOpen(L"cvn-svc-test/1.0", WINHTTP_ACCESS_TYPE_NO_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    HINTERNET ses = WinHttpOpen(L"cvs-svc-test/1.0", WINHTTP_ACCESS_TYPE_NO_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!ses) return 0;
     WinHttpSetTimeouts(ses, 2000, 2000, 2000, 3000);
     HINTERNET con = WinHttpConnect(ses, L"127.0.0.1", (INTERNET_PORT)port, 0);

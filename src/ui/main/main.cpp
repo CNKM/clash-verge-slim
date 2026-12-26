@@ -1,4 +1,4 @@
-// Clash Verge Native · WinMain
+// Clash Verge Slim · WinMain
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -15,7 +15,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
   SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
   CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
-  cvn::ui::Options opt;
+  cvs::ui::Options opt;
   int argc = 0;
   LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
   if (argv) {
@@ -35,7 +35,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     LocalFree(argv);
   }
 
-  const int rc = cvn::ui::MainWindow::Instance().Run(inst, opt);
+  const int rc = cvs::ui::MainWindow::Instance().Run(inst, opt);
   CoUninitialize();
   return rc;
 }

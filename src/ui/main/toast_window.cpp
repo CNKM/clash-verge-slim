@@ -1,20 +1,21 @@
-// Clash Verge Native · 右下角自定义提示卡实现（自绘卡片，不激活窗口）
+// Clash Verge Slim · 右下角自定义提示卡实现（自绘卡片，不激活窗口）
 #include "ui/main/toast_window.h"
 
 #include <algorithm>
 #include <cmath>
 
+#include "core/i18n.h"
 #include "render/render_host.h"
 #include "ui/widgets/ui_widgets.h"
 
-namespace cvn::ui {
+namespace cvs::ui {
 namespace {
 
 constexpr UINT_PTR kTimerExpire = 421;
 constexpr ULONGLONG kAutoHideMs = 3500;
 constexpr float kCardW = 320.0f;
 constexpr float kCardH = 68.0f;
-const wchar_t* kToastClass = L"ClashVergeNativeToast";
+const wchar_t* kToastClass = L"ClashVergeSlimToast";
 
 struct Toast {
   HWND hwnd = nullptr;
@@ -43,8 +44,8 @@ void PaintToast(Toast* t, const CanvasDrawingSession& ds, float w, float h) {
     ds.DrawImage(t->icon, 14.0f, (h - is) * 0.5f, is, is);
   }
   Draw d(ds, DeviceFromSession(ds), 1.0f, w, h);
-  d.Text(L"Clash Verge Native", 64.0f, 12.0f, w - 96.0f, 22.0f, Rgb(0xE8EEF8), 13, 600, 0, 2);
-  d.Text(L"已经启动", 64.0f, 34.0f, w - 96.0f, 22.0f, Rgb(0x9FB0C8), 12, 400, 0, 2);
+  d.Text(L"Clash Verge Slim", 64.0f, 12.0f, w - 96.0f, 22.0f, Rgb(0xE8EEF8), 13, 600, 0, 2);
+  d.Text(i18n::T("toast.started"), 64.0f, 34.0f, w - 96.0f, 22.0f, Rgb(0x9FB0C8), 12, 400, 0, 2);
   // 右上角关闭 ×
   ds.DrawLine(w - 24.0f, 12.0f, w - 14.0f, 22.0f, Rgb(0x7F8CA3), 1.4f);
   ds.DrawLine(w - 14.0f, 12.0f, w - 24.0f, 22.0f, Rgb(0x7F8CA3), 1.4f);
@@ -140,4 +141,4 @@ void HideStartupToast() {
   if (g_toast) CloseToast(g_toast, false);
 }
 
-}  // namespace cvn::ui
+}  // namespace cvs::ui

@@ -5,7 +5,7 @@
 
 #include "sysproxy.h"
 
-namespace cvn {
+namespace cvs {
 namespace {
 
 constexpr const wchar_t* kInetSettingsKey =
@@ -224,4 +224,4 @@ ApiResult SysProxy::RestoreIfDirty(const std::wstring& path) {
     return ApiResult::Ok();
 }
 
-}  // namespace cvn
+}  // namespace cvs

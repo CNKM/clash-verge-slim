@@ -1,4 +1,4 @@
-// Clash Verge Native · 共享 UI 控件工具箱实现
+// Clash Verge Slim · 共享 UI 控件工具箱实现
 #include "ui_widgets.h"
 
 #include <d2d1_1.h>
@@ -10,7 +10,7 @@
 #include <cstring>
 #include <mutex>
 
-namespace cvn::ui {
+namespace cvs::ui {
 
 namespace {
 
@@ -106,7 +106,7 @@ const w2dg::CanvasStrokeStyle& RoundStroke() {
 // ---------------------------------------------------------------------------
 // Colors
 // ---------------------------------------------------------------------------
-WinColor W(cvn::Color c, float alpha) {
+WinColor W(cvs::Color c, float alpha) {
   const float a = std::clamp((c.a / 255.0f) * alpha, 0.0f, 1.0f);
   return WinColor{ static_cast<uint8_t>(std::lround(a * 255.0f)), c.r, c.g, c.b };
 }
@@ -547,4 +547,4 @@ bool SetClipboardText(HWND owner, const std::wstring& text) {
   return ok;
 }
 
-}  // namespace cvn::ui
+}  // namespace cvs::ui

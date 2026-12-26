@@ -1,10 +1,10 @@
 #pragma once
 
-namespace cvnsvc {
+namespace cvssvc {
 
 int RunAsService();
 int RunConsole();
 int InstallService();
 int UninstallService();
 
-}  // namespace cvnsvc
+}  // namespace cvssvc

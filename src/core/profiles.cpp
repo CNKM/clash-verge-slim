@@ -1,4 +1,4 @@
-// Clash Verge Native — 订阅配置存储与订阅拉取
+// Clash Verge Slim — 订阅配置存储与订阅拉取
 #include "core/profiles.h"
 
 #ifndef WIN32_LEAN_AND_MEAN
@@ -17,7 +17,7 @@
 
 #include "core/yaml_util.h"
 
-namespace cvn {
+namespace cvs {
 
 namespace {
 
@@ -684,4 +684,4 @@ int importFromClashVergeDir(const std::wstring& dataDir, Profiles& p, const std:
     return imported;
 }
 
-}  // namespace cvn
+}  // namespace cvs

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
-  <assemblyIdentity version="0.1.0.0" name="ClashVergeNative" type="win32"/>
-  <description>Clash Verge Native - Win32/Direct2D</description>
+  <assemblyIdentity version="0.1.0.0" name="ClashVergeSlim" type="win32"/>
+  <description>Clash Verge Slim - Win32/Direct2D</description>
   <dependency>
     <dependentAssembly>
       <assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0"

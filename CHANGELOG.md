@@ -1,5 +1,29 @@
 # 更新记录
 
+## 2026-12-26 上午（续）· 关于区多行 + 超链接 + 代码整理
+
+- **设置页「关于」改多行**：此前单行 `settings.about_line` 被省略号截断，引用资源看不到。现为：版本与衍生声明 → 作者 `PeerLessSoul` → 源码链接 → 引用资源（clash-verge-rev / mihomo / meta-rules-dat / yaml-cpp 0.8.0 + nlohmann/json 3.12.0，各带 GitHub 链接与许可）。链接为强调色 + 下划线，悬停高亮并显示手型光标，点击 `ShellExecuteW` 打开默认浏览器；卡片高度按内容实测（`DrawAboutBlock` 量高 / 绘制两用，表驱动 `kAboutRefs`）。
+- **多语言**：新增 `settings.about_author`、`settings.about_source_label`、`settings.about_refs`、`settings.about_ref_verge`、`settings.about_ref_mihomo`、`settings.about_ref_geo`、`settings.about_ref_libs`，`settings.about_line` 改为 GPL-3.0-only；中英各 266 条 key。
+- **代码整理 / 解耦**：
+  - `app_controller.cpp` 拆出更新流程到新文件 `src\core\app_controller_update.cpp`（GitHub Release 查询、资产下载、内核 / GeoIP / 程序自身更新的 Check/Download/Install 与 `UpdateProxy`），接口不变；
+  - `FileExists` 收进 `core\yaml_util`（`fileExists`），删除 `app_controller.cpp` 中无用 include（`core_update.h`、`<fstream>`）；
+  - `running_via_service_` 改 `std::atomic<bool>`（UI 线程 `Snapshot()` 与 worker 线程并发访问）；
+  - `page_settings.cpp` 命中 id 全部改为 `SettingsHit` 命名常量（原 10–23 / 30–31 / 40–51 / 900000 魔数），并补 `HandAt` 手型光标（所有可点区域）；
+  - `packaging\publish-github.ps1` 修语法错误（`$upUri` 变量名缺失，脚本原本无法解析），新增 `-ReplaceExisting`（更新已有 Release 正文、删同名旧资产、上传新资产）与凭据管理器取令牌。
+- **仓库与文档**：新增 `.gitignore`（`build\`、`dist\`、`resources\bin\`、`resources\geo\`、日志、IDE 文件）；README 补作者、关于区多行说明与中英截图（`docs\screenshots\settings-about.png`、`en\settings-about.png`）、`.gitignore` 与第三方二进制说明；NOTICE 补作者与项目地址。
+- **验证**：debug 构建无告警；C01 115/115、C02 36/36、B01 通过、S01 17/17、T01 21/21 全过；沙箱截图核对中英关于区（无截断 / 重叠 / 越界，链接强调色带下划线，英文界面无中文残留）。
+
+## 2026-12-26 上午 · 更名 Clash Verge Slim + 新图标 + 修复
+
+- **更名**：程序整体由 Clash Verge Native 改名为 **Clash Verge Slim**。exe `ClashVergeSlim.exe`；服务 `ClashVergeSlimSvc`（显示名 `Clash Verge Slim Service`）；管道 `\\.\pipe\clash-verge-slim-svc`；注册表 `HKLM\SOFTWARE\ClashVergeSlim`；单实例 `Local\ClashVergeSlim_SingleInstance`；窗口类 `ClashVergeSlimMain` / `ClashVergeSlimToast`；数据目录 `%APPDATA%\ClashVergeSlim`、`C:\ProgramData\ClashVergeSlim`；环境变量 `CVS_APP_DIR` / `CVS_CORE_PATH` / `CVS_ROUND` / `CVS_FONT_SCALE`；命名空间 `cvs` / `cvs::ui` / `cvs_shim` / `cvssvc`；发布包 `clash-verge-slim-v0.1.0-win64.zip`；项目目录 `dev\clash-verge-slim`；仓库 `CNKM/clash-verge-slim`。
+- **图标**：定稿「染色狐」——同一只白狐按状态整狐染色。`res\app.ico`（`#9B8CFF`，256/128/64/48/32/24/16 共 7 档，54,967 B）与 8 个托盘状态图标 102–109（`tray_sysproxy_rule/global/direct` 绿/蓝/紫、`tray_tun_rule/global/direct` 黄/橙/红、`tray_off` 灰、`tray_tun_off` 青；各 8 档 64…16）；托盘随「系统代理 / TUN × 规则·全局·直连」变色（`kTrayIconRes[8]` + `NIM_MODIFY`）；标题栏 / 任务栏 / 启动提示卡用 101。总览图见 `docs\icons.png`（`docs\icon-preview.png` 同图）。
+- **多语言（简体中文 / English）**：新增 `src\core\i18n.h/.cpp`（外部语言文件 `data\language\zh-CN.json` / `en-US.json`，259 条 key，缺 key 依次回退中文 → key）；`settings.yaml` 新增 `language`（空 = 跟随系统 UI 语言）；设置 → 其他 新增「语言」行（简体中文 | English），切换立即重载并重绘；通知与内核 / GeoIP 更新错误文案全部改走 `i18n::T` / `TF`；`build.cmd`、`build-release.cmd`、`stage-release.ps1` 复制语言文件，T01 / B01 沙箱同步复制。
+- **版本徽章与程序自更新**：启动约 9 秒后后台线程查 GitHub Releases（`CNKM/clash-verge-slim`）→ 侧栏版本号上方显示徽章（`有新版本 vX.Y.Z` / `已是最新` / `下载中 N%` / `重启并更新` / `更新失败`）；点「有新版本」→ 确认框 → 8 线程 Range 并行下载发布包到 `<数据目录>\app-update\` → 点「重启并更新」→ 解压并校验 `ClashVergeSlim.exe` → 程序退出，由临时 PowerShell 脚本全量覆盖程序目录后重新启动（不动 `%APPDATA%\ClashVergeSlim` 的订阅与设置）。
+- **更新代码重构**：内核 / GeoIP / 程序自身三处更新统一为 `FetchLatestRelease`（通用 GitHub release 查询，代理失败回退直连）+ `SelectCoreRelease` / `SelectGeoRelease` / `SelectAppRelease` 资产选择器 + `DownloadReleaseAsset`（8 连接 Range 并行，失败回退单连接）；`AppController` 三处检查统一走 `FetchReleaseAsync`（后台线程 + Post 回 worker）。
+- **多语言新增 key**：`sidebar.update_available/latest/downloading/restart_update/update_failed`、`update.confirm_title/body/ok`、`err.app_no_exe/app_script/app_spawn/no_app_asset`（中英各 259 条）。
+- **文档**：`README.md` 重写为图文并茂（`docs\screenshots\` 中英各 3 张 + `docs\icons.png`）；`NOTICE` 补 meta-rules-dat、mihomo 版本改为 v1.19.36。
+- **修复**：内核缺失时「下载内核 → 安装并重启核心」后核心不会自动启动（原只在安装前已运行时才重启）→ 安装成功后无条件 `StartCoreInternal()`，并置 `core_file_exists_ = true`。
+
 ## v0.1.0 — 2026-12-25
 
 - Windows 原生 C++（Win32 + Direct3D 11 + Direct2D 1.1 + DirectWrite + DirectComposition）重写的精简版 Clash Verge：保留 **代理 / 订阅 / 设置** 3 页 + 底部状态栏（核心启停、模式切换、当前订阅/节点、速率、系统代理与 TUN 状态）+ 系统代理 + TUN + 托盘 + 订阅更新 + 选节点/测速 + 自启 + 内置节点过滤。
@@ -20,7 +44,7 @@
   - **自动更新间隔改为分钟**：订阅默认 1440 分钟；「编辑」弹窗可改（0 = 关闭）；订阅更新不再用响应头 `profile-update-interval` 覆盖用户手动设置（仅首次导入采用响应头）。
   - **内核更新**：设置页「核心版本」检查更新 / 下载（8 线程 Range 并行、SHA-256 校验、tar 解包）/ 安装并重启核心；版本比较、TUN 运行中禁止安装。
   - **GeoIP 数据更新**：设置页「GeoIP 数据」检查 / 更新（MetaCubeX/meta-rules-dat：Country.mmdb / geoip.dat / geosite.dat）。
-  - **启动提示**：右下角自绘提示卡（图标 + 「Clash Verge Native / 已经启动」，3.5 秒自动消失，点击显示主窗口），替代系统气泡。
+  - **启动提示**：右下角自绘提示卡（图标 + 「Clash Verge Slim / 已经启动」，3.5 秒自动消失，点击显示主窗口），替代系统气泡。
   - **静默启动**：设置页开关（`silent_start`）或 `--silent`：启动只驻留托盘不弹主窗（提示卡照常弹）。
   - 标题栏 18px 图标；被省略号截断的文本悬停显示完整内容 tooltip。
 - **界面调整**

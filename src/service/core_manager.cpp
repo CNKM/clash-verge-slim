@@ -4,7 +4,7 @@
 #include <cwctype>
 #include <vector>
 
-namespace cvnsvc {
+namespace cvssvc {
 namespace {
 
 bool FileNameLooksLikeMihomo(const std::wstring& path) {
@@ -259,4 +259,4 @@ CoreStatus CoreManager::GetStatus() {
     return st;
 }
 
-}  // namespace cvnsvc
+}  // namespace cvssvc

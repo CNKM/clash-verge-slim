@@ -1,4 +1,4 @@
-// Clash Verge Native — YAML/文件/路径基础工具（C01 模块）
+// Clash Verge Slim — YAML/文件/路径基础工具（C01 模块）
 #include "core/yaml_util.h"
 
 #ifndef WIN32_LEAN_AND_MEAN
@@ -9,7 +9,7 @@
 #include <cwctype>
 #include <vector>
 
-namespace cvn {
+namespace cvs {
 
 std::string toUtf8(const std::wstring& s) {
     if (s.empty()) return {};
@@ -70,6 +70,11 @@ bool ensureDir(const std::wstring& dir) {
     return true;
 }
 
+bool fileExists(const std::wstring& path) {
+    const DWORD a = GetFileAttributesW(path.c_str());
+    return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
+}
+
 std::wstring appDataDir() {
     wchar_t buf[4096];
     DWORD n = GetEnvironmentVariableW(L"APPDATA", buf, 4096);
@@ -79,12 +84,12 @@ std::wstring appDataDir() {
 
 std::wstring dataDir() {
     wchar_t buf[4096];
-    DWORD n = GetEnvironmentVariableW(L"CVN_APP_DIR", buf, 4096);
+    DWORD n = GetEnvironmentVariableW(L"CVS_APP_DIR", buf, 4096);
     std::wstring d;
     if (n > 0 && n < 4096) {
         d.assign(buf, n);
     } else {
-        d = joinPath(appDataDir(), L"ClashVergeNative");
+        d = joinPath(appDataDir(), L"ClashVergeSlim");
     }
     ensureDir(d);
     ensureDir(joinPath(d, L"profiles"));
@@ -195,4 +200,4 @@ bool saveYamlFile(const std::wstring& path, const YAML::Node& node, std::wstring
     return writeFileAtomic(path, text, err);
 }
 
-}  // namespace cvn
+}  // namespace cvs

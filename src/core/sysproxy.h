@@ -3,7 +3,7 @@
 
 #include "mihomo_client.h"
 
-namespace cvn {
+namespace cvs {
 
 struct SysProxyState {
     bool enable = false;
@@ -32,4 +32,4 @@ public:
     static bool ParseState(const std::string& text, SysProxyState* out);
 };
 
-}  // namespace cvn
+}  // namespace cvs

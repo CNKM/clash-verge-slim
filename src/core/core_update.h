@@ -1,10 +1,31 @@
-// Clash Verge Native · 内核（mihomo）更新：GitHub release 查询 / 资产下载 / 解压 / 版本比较
+// Clash Verge Slim · 内核（mihomo）更新：GitHub release 查询 / 资产下载 / 解压 / 版本比较
 #pragma once
 #include <functional>
 #include <string>
+#include <vector>
 
-namespace cvn {
+namespace cvs {
 
+// 通用 GitHub Release 信息（所有更新目标共用）
+struct ReleaseAsset {
+  std::wstring name;
+  long long id = 0;
+  long long size = 0;
+};
+
+struct ReleaseInfo {
+  std::wstring tag;        // tag_name（如 v1.19.36 / v0.1.1）
+  std::wstring html_url;   // Release 页面地址
+  std::wstring published;  // published_at 前 10 位（YYYY-MM-DD）
+  std::vector<ReleaseAsset> assets;
+};
+
+// 通用：GET https://api.github.com/repos/<repo>/releases/latest；proxy 非空先走代理，失败回退直连
+bool FetchLatestRelease(const std::wstring& repo, ReleaseInfo* out, std::wstring* err, const std::wstring& proxy = L"");
+// 资产选择：精确名 / 谓词
+const ReleaseAsset* FindReleaseAsset(const ReleaseInfo& info, const std::wstring& name);
+const ReleaseAsset* FindReleaseAssetIf(const ReleaseInfo& info,
+                                       const std::function<bool(const std::wstring&)>& pred);
 struct CoreReleaseInfo {
   std::wstring tag;         // 如 v1.19.36
   long long asset_id = 0;   // GitHub release asset id
@@ -40,6 +61,18 @@ struct GeoReleaseInfo {
 // GET https://api.github.com/repos/MetaCubeX/meta-rules-dat/releases/latest
 bool FetchLatestGeoRelease(GeoReleaseInfo* out, std::wstring* err, const std::wstring& proxy = L"");
 
+// 程序自身版本（GitHub Releases，仓库 CNKM/clash-verge-slim）
+struct AppReleaseInfo {
+  std::wstring tag;         // 如 v0.1.1
+  std::wstring html_url;    // Release 页面地址
+  long long asset_id = 0;   // 发布包资产 id（clash-verge-slim-v<X.Y.Z>-win64.zip）
+  long long size = 0;       // 字节
+  std::wstring asset_name;
+};
+
+// GET https://api.github.com/repos/CNKM/clash-verge-slim/releases/latest
+bool FetchLatestAppRelease(AppReleaseInfo* out, std::wstring* err, const std::wstring& proxy = L"");
+
 // 运行命令（隐藏窗口）并捕获 stdout/stderr；cmdline 形如 "\"C:\\path\\x.exe\" -v"。
 bool RunCapture(const std::wstring& cmdline, std::wstring* out, unsigned long* exit_code);
 
@@ -52,4 +85,9 @@ bool ParseVersionTriple(const std::wstring& s, int v[3]);
 // candidate 是否比 current 新；current 无法解析时返回 true。
 bool IsNewerVersion(const std::wstring& candidate, const std::wstring& current);
 
-}  // namespace cvn
+// 从通用 ReleaseInfo 选出各目标所需资产（失败时写 err）
+bool SelectCoreRelease(const ReleaseInfo& info, CoreReleaseInfo* out, std::wstring* err);
+bool SelectGeoRelease(const ReleaseInfo& info, GeoReleaseInfo* out, std::wstring* err);
+bool SelectAppRelease(const ReleaseInfo& info, AppReleaseInfo* out, std::wstring* err);
+
+}  // namespace cvs

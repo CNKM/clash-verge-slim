@@ -1,4 +1,4 @@
-// Clash Verge Native · 内核（mihomo）更新实现
+// Clash Verge Slim · 内核（mihomo）更新实现
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -15,9 +15,10 @@
 #include <thread>
 #include <vector>
 
+#include "core/i18n.h"
 #include "third_party/nlohmann/json.hpp"
 
-namespace cvn {
+namespace cvs {
 namespace {
 
 std::string W2U8(const std::wstring& s) {
@@ -82,26 +83,26 @@ bool OpenGet(const std::wstring& url, const std::wstring& accept, Handles* h, lo
   uc.lpszUrlPath = path;
   uc.dwUrlPathLength = static_cast<DWORD>(_countof(path));
   if (!WinHttpCrackUrl(url.c_str(), static_cast<DWORD>(url.size()), 0, &uc)) {
-    *err = L"URL 解析失败";
+    *err = i18n::T("err.url_parse");
     return false;
   }
-  h->sess = WinHttpOpen(L"ClashVergeNative/0.1", WINHTTP_ACCESS_TYPE_NO_PROXY, WINHTTP_NO_PROXY_NAME,
+  h->sess = WinHttpOpen(L"ClashVergeSlim/0.1", WINHTTP_ACCESS_TYPE_NO_PROXY, WINHTTP_NO_PROXY_NAME,
                         WINHTTP_NO_PROXY_BYPASS, 0);
   if (!h->sess) {
-    *err = L"WinHttpOpen 失败：" + WinErr(GetLastError());
+    *err = i18n::TF("err.winhttp_open_err", { WinErr(GetLastError()) });
     return false;
   }
   ApplyProxy(h->sess, proxy);
   WinHttpSetTimeouts(h->sess, 8000, 8000, 15000, 30000);
   h->conn = WinHttpConnect(h->sess, host, uc.nPort, 0);
   if (!h->conn) {
-    *err = L"无法连接 " + std::wstring(host);
+    *err = i18n::TF("err.connect", { std::wstring(host) });
     return false;
   }
   const DWORD flags = uc.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0;
   h->req = WinHttpOpenRequest(h->conn, L"GET", path, nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, flags);
   if (!h->req) {
-    *err = L"WinHttpOpenRequest 失败";
+    *err = i18n::T("err.winhttp_open_request");
     return false;
   }
   DWORD policy = WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS;
@@ -111,7 +112,7 @@ bool OpenGet(const std::wstring& url, const std::wstring& accept, Handles* h, lo
                            WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE);
   if (!WinHttpSendRequest(h->req, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) ||
       !WinHttpReceiveResponse(h->req, nullptr)) {
-    *err = L"网络请求失败：" + WinErr(GetLastError());
+    *err = i18n::TF("err.network", { WinErr(GetLastError()) });
     return false;
   }
   DWORD status = 0, sl = sizeof(status);
@@ -137,14 +138,14 @@ bool ReadAll(HINTERNET req, std::string* out, std::wstring* err) {
   for (;;) {
     DWORD avail = 0;
     if (!WinHttpQueryDataAvailable(req, &avail)) {
-      *err = L"读取响应失败";
+      *err = i18n::T("err.read_response");
       return false;
     }
     if (avail == 0) break;
     std::string chunk(avail, '\0');
     DWORD read = 0;
     if (!WinHttpReadData(req, chunk.data(), avail, &read)) {
-      *err = L"读取响应失败";
+      *err = i18n::T("err.read_response");
       return false;
     }
     if (read == 0) break;
@@ -183,26 +184,26 @@ bool OpenRangeGet(const std::wstring& url, const std::wstring& range, Handles* h
                   const std::wstring& proxy) {
   UrlParts up;
   if (!CrackUrl(url, &up)) {
-    *err = L"URL 解析失败";
+    *err = i18n::T("err.url_parse");
     return false;
   }
-  h->sess = WinHttpOpen(L"ClashVergeNative/0.1", WINHTTP_ACCESS_TYPE_NO_PROXY, WINHTTP_NO_PROXY_NAME,
+  h->sess = WinHttpOpen(L"ClashVergeSlim/0.1", WINHTTP_ACCESS_TYPE_NO_PROXY, WINHTTP_NO_PROXY_NAME,
                         WINHTTP_NO_PROXY_BYPASS, 0);
   if (!h->sess) {
-    *err = L"WinHttpOpen 失败：" + WinErr(GetLastError());
+    *err = i18n::TF("err.winhttp_open_err", { WinErr(GetLastError()) });
     return false;
   }
   ApplyProxy(h->sess, proxy);
   WinHttpSetTimeouts(h->sess, 8000, 8000, 15000, 30000);
   h->conn = WinHttpConnect(h->sess, up.host.c_str(), up.port, 0);
   if (!h->conn) {
-    *err = L"无法连接 " + up.host;
+    *err = i18n::TF("err.connect", { up.host });
     return false;
   }
   h->req = WinHttpOpenRequest(h->conn, L"GET", up.target.c_str(), nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
                               up.https ? WINHTTP_FLAG_SECURE : 0);
   if (!h->req) {
-    *err = L"WinHttpOpenRequest 失败";
+    *err = i18n::T("err.winhttp_open_request");
     return false;
   }
   DWORD policy = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
@@ -211,7 +212,7 @@ bool OpenRangeGet(const std::wstring& url, const std::wstring& range, Handles* h
   WinHttpAddRequestHeaders(h->req, hdr.c_str(), static_cast<DWORD>(-1), WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE);
   if (!WinHttpSendRequest(h->req, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) ||
       !WinHttpReceiveResponse(h->req, nullptr)) {
-    *err = L"网络请求失败：" + WinErr(GetLastError());
+    *err = i18n::TF("err.network", { WinErr(GetLastError()) });
     return false;
   }
   DWORD status = 0, sl = sizeof(status);
@@ -228,26 +229,26 @@ bool OpenRangeGet(const std::wstring& url, const std::wstring& range, Handles* h
 bool ResolveAssetLocation(const std::wstring& url, std::wstring* loc, std::wstring* err, const std::wstring& proxy) {
   UrlParts up;
   if (!CrackUrl(url, &up)) {
-    *err = L"URL 解析失败";
+    *err = i18n::T("err.url_parse");
     return false;
   }
   Handles h;
-  h.sess = WinHttpOpen(L"ClashVergeNative/0.1", WINHTTP_ACCESS_TYPE_NO_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+  h.sess = WinHttpOpen(L"ClashVergeSlim/0.1", WINHTTP_ACCESS_TYPE_NO_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
   if (!h.sess) {
-    *err = L"WinHttpOpen 失败";
+    *err = i18n::T("err.winhttp_open");
     return false;
   }
   ApplyProxy(h.sess, proxy);
   WinHttpSetTimeouts(h.sess, 8000, 8000, 15000, 30000);
   h.conn = WinHttpConnect(h.sess, up.host.c_str(), up.port, 0);
   if (!h.conn) {
-    *err = L"无法连接 " + up.host;
+    *err = i18n::TF("err.connect", { up.host });
     return false;
   }
   h.req = WinHttpOpenRequest(h.conn, L"GET", up.target.c_str(), nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
                              up.https ? WINHTTP_FLAG_SECURE : 0);
   if (!h.req) {
-    *err = L"WinHttpOpenRequest 失败";
+    *err = i18n::T("err.winhttp_open_request");
     return false;
   }
   DWORD policy = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
@@ -256,7 +257,7 @@ bool ResolveAssetLocation(const std::wstring& url, std::wstring* loc, std::wstri
                            WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE);
   if (!WinHttpSendRequest(h.req, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) ||
       !WinHttpReceiveResponse(h.req, nullptr)) {
-    *err = L"网络请求失败：" + WinErr(GetLastError());
+    *err = i18n::TF("err.network", { WinErr(GetLastError()) });
     return false;
   }
   DWORD status = 0, sl = sizeof(status);
@@ -269,7 +270,7 @@ bool ResolveAssetLocation(const std::wstring& url, std::wstring* loc, std::wstri
   wchar_t lbuf[4096] = { 0 };
   DWORD ll = sizeof(lbuf);
   if (!WinHttpQueryHeaders(h.req, WINHTTP_QUERY_LOCATION, WINHTTP_HEADER_NAME_BY_INDEX, lbuf, &ll, WINHTTP_NO_HEADER_INDEX)) {
-    *err = L"重定向缺少 Location";
+    *err = i18n::T("err.redirect_no_location");
     return false;
   }
   *loc = lbuf;
@@ -282,17 +283,17 @@ bool ProbeRangeTotal(const std::wstring& url, long long* total, std::wstring* er
   wchar_t cr[256] = { 0 };
   DWORD cl = sizeof(cr);
   if (!WinHttpQueryHeaders(h.req, WINHTTP_QUERY_CUSTOM, L"Content-Range", cr, &cl, WINHTTP_NO_HEADER_INDEX)) {
-    *err = L"缺少 Content-Range";
+    *err = i18n::T("err.no_content_range");
     return false;
   }
   const wchar_t* slash = wcschr(cr, L'/');
   if (!slash) {
-    *err = L"Content-Range 无法解析";
+    *err = i18n::T("err.content_range_parse");
     return false;
   }
   *total = _wtoi64(slash + 1);
   if (*total <= 0) {
-    *err = L"Content-Range 大小无效";
+    *err = i18n::T("err.content_range_size");
     return false;
   }
   return true;
@@ -310,14 +311,14 @@ bool DownloadRangeToFile(const std::wstring& url, long long start, long long end
   for (;;) {
     DWORD avail = 0;
     if (!WinHttpQueryDataAvailable(h.req, &avail)) {
-      *err = L"分段读取失败";
+      *err = i18n::T("err.range_read");
       return false;
     }
     if (avail == 0) break;
     std::string chunk(avail, '\0');
     DWORD read = 0;
     if (!WinHttpReadData(h.req, chunk.data(), avail, &read)) {
-      *err = L"分段读取失败";
+      *err = i18n::T("err.range_read");
       return false;
     }
     if (read == 0) break;
@@ -327,7 +328,7 @@ bool DownloadRangeToFile(const std::wstring& url, long long start, long long end
     ov.OffsetHigh = static_cast<DWORD>((pos >> 32) & 0xFFFFFFFFLL);
     DWORD wrote = 0;
     if (!WriteFile(file, chunk.data(), read, &wrote, &ov) || wrote != read) {
-      *err = L"写入下载文件失败";
+      *err = i18n::T("err.write_download");
       return false;
     }
     pos += read;
@@ -336,7 +337,7 @@ bool DownloadRangeToFile(const std::wstring& url, long long start, long long end
     if (pos > end) break;
   }
   if (pos != end + 1) {
-    *err = L"分段下载不完整";
+    *err = i18n::T("err.range_incomplete");
     return false;
   }
   return true;
@@ -351,14 +352,14 @@ bool DownloadAssetParallel(const std::wstring& api_url, const std::wstring& dest
   long long total = 0;
   if (!ProbeRangeTotal(final_url, &total, err, proxy)) return false;
   if (total < 4LL * 1024 * 1024) {
-    *err = L"文件较小，走单连接";
+    *err = i18n::T("err.small_file_single");
     return false;
   }
   constexpr int kParts = 8;
   HANDLE f = CreateFileW(dest.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
                          CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
   if (f == INVALID_HANDLE_VALUE) {
-    *err = L"无法写入下载文件";
+    *err = i18n::T("err.cannot_write");
     return false;
   }
   LARGE_INTEGER sz;
@@ -366,7 +367,7 @@ bool DownloadAssetParallel(const std::wstring& api_url, const std::wstring& dest
   if (!SetFilePointerEx(f, sz, nullptr, FILE_BEGIN) || !SetEndOfFile(f)) {
     CloseHandle(f);
     DeleteFileW(dest.c_str());
-    *err = L"无法预分配下载文件";
+    *err = i18n::T("err.preallocate");
     return false;
   }
   std::atomic<long long> done{0};
@@ -408,61 +409,154 @@ bool DownloadAssetParallel(const std::wstring& api_url, const std::wstring& dest
 
 }  // namespace
 
-bool FetchLatestCoreRelease(CoreReleaseInfo* out, std::wstring* err, const std::wstring& proxy) {
+namespace {
+
+bool FetchLatestReleaseOnce(const std::wstring& repo, ReleaseInfo* out, std::wstring* err,
+                            const std::wstring& proxy) {
   Handles h;
   long long len = 0;
-  if (!OpenGet(L"https://api.github.com/repos/MetaCubeX/mihomo/releases/latest", L"application/vnd.github+json", &h, &len,
-               err, proxy)) {
-    return false;
-  }
+  const std::wstring url = L"https://api.github.com/repos/" + repo + L"/releases/latest";
+  if (!OpenGet(url, L"application/vnd.github+json", &h, &len, err, proxy)) return false;
   std::string body;
   if (!ReadAll(h.req, &body, err)) return false;
   try {
     const auto j = nlohmann::json::parse(body);
-    const std::wstring tag = U82W(j.value("tag_name", std::string()));
-    if (tag.empty()) {
-      *err = L"响应缺少 tag_name";
-      return false;
-    }
-    const std::string want = "mihomo-windows-amd64-v2-" + W2U8(tag) + ".zip";
-    long long id = 0, size = 0;
-    std::string picked;
+    ReleaseInfo r;
+    r.tag = U82W(j.value("tag_name", std::string()));
+    r.html_url = U82W(j.value("html_url", std::string()));
+    r.published = U82W(j.value("published_at", std::string()));
+    if (r.published.size() >= 10) r.published = r.published.substr(0, 10);
     if (j.contains("assets") && j["assets"].is_array()) {
       for (const auto& a : j["assets"]) {
-        const std::string name = a.value("name", std::string());
-        if (name == want) {
-          id = a.value("id", 0LL);
-          size = a.value("size", 0LL);
-          picked = name;
-          break;
-        }
-      }
-      if (id == 0) {
-        for (const auto& a : j["assets"]) {
-          const std::string name = a.value("name", std::string());
-          if (name.rfind("mihomo-windows-amd64-v2-", 0) == 0 && name.size() > 4 &&
-              name.compare(name.size() - 4, 4, ".zip") == 0 && name.find("-go") == std::string::npos) {
-            id = a.value("id", 0LL);
-            size = a.value("size", 0LL);
-            picked = name;
-            break;
-          }
-        }
+        ReleaseAsset ra;
+        ra.name = U82W(a.value("name", std::string()));
+        ra.id = a.value("id", 0LL);
+        ra.size = a.value("size", 0LL);
+        r.assets.push_back(ra);
       }
     }
-    if (id == 0) {
-      *err = L"未在 release 中找到 Windows amd64 v2 资产";
-      return false;
-    }
-    out->tag = tag;
-    out->asset_id = id;
-    out->size = size;
-    out->asset_name = U82W(picked);
+    *out = r;
     return true;
   } catch (const std::exception& e) {
-    *err = L"解析 release 失败：" + U82W(e.what());
+    *err = i18n::TF("err.parse_release", { U82W(e.what()) });
     return false;
   }
+}
+
+}  // namespace
+
+// 通用 GitHub Release 查询：GET /repos/<repo>/releases/latest；proxy 非空先走代理，失败自动回退直连
+bool FetchLatestRelease(const std::wstring& repo, ReleaseInfo* out, std::wstring* err, const std::wstring& proxy) {
+  std::wstring e1;
+  if (FetchLatestReleaseOnce(repo, out, &e1, proxy)) return true;
+  if (!proxy.empty()) {
+    std::wstring e2;
+    if (FetchLatestReleaseOnce(repo, out, &e2, L"")) return true;
+    *err = e2;
+    return false;
+  }
+  *err = e1;
+  return false;
+}
+
+const ReleaseAsset* FindReleaseAsset(const ReleaseInfo& info, const std::wstring& name) {
+  for (const auto& a : info.assets) {
+    if (a.name == name) return &a;
+  }
+  return nullptr;
+}
+
+const ReleaseAsset* FindReleaseAssetIf(const ReleaseInfo& info,
+                                       const std::function<bool(const std::wstring&)>& pred) {
+  for (const auto& a : info.assets) {
+    if (pred(a.name)) return &a;
+  }
+  return nullptr;
+}
+
+// 内核（MetaCubeX/mihomo）：Windows amd64 v2 资产 mihomo-windows-amd64-v2-<tag>.zip
+bool SelectCoreRelease(const ReleaseInfo& info, CoreReleaseInfo* out, std::wstring* err) {
+  if (info.tag.empty()) {
+    *err = i18n::T("err.no_tag_name");
+    return false;
+  }
+  const std::wstring want = L"mihomo-windows-amd64-v2-" + info.tag + L".zip";
+  const ReleaseAsset* a = FindReleaseAsset(info, want);
+  if (!a) {
+    a = FindReleaseAssetIf(info, [](const std::wstring& n) {
+      return n.rfind(L"mihomo-windows-amd64-v2-", 0) == 0 && n.size() > 4 &&
+             n.compare(n.size() - 4, 4, L".zip") == 0 && n.find(L"-go") == std::wstring::npos;
+    });
+  }
+  if (!a) {
+    *err = i18n::T("err.no_windows_asset");
+    return false;
+  }
+  out->tag = info.tag;
+  out->asset_id = a->id;
+  out->size = a->size;
+  out->asset_name = a->name;
+  return true;
+}
+
+// GeoIP 数据（MetaCubeX/meta-rules-dat）：geoip.dat / geosite.dat / geoip.metadb
+bool SelectGeoRelease(const ReleaseInfo& info, GeoReleaseInfo* out, std::wstring* err) {
+  if (info.published.empty()) {
+    *err = i18n::T("err.no_published_at");
+    return false;
+  }
+  GeoReleaseInfo r;
+  r.published = info.published;
+  const ReleaseAsset* a = FindReleaseAsset(info, L"geoip.dat");
+  const ReleaseAsset* b = FindReleaseAsset(info, L"geosite.dat");
+  const ReleaseAsset* c = FindReleaseAsset(info, L"geoip.metadb");
+  if (a) { r.geoip_dat_id = a->id; r.geoip_dat_size = a->size; }
+  if (b) { r.geosite_dat_id = b->id; r.geosite_dat_size = b->size; }
+  if (c) { r.geoip_metadb_id = c->id; r.geoip_metadb_size = c->size; }
+  if (r.geoip_dat_id == 0 || r.geosite_dat_id == 0 || r.geoip_metadb_id == 0) {
+    *err = i18n::T("err.no_geo_assets");
+    return false;
+  }
+  *out = r;
+  return true;
+}
+
+// 程序自身（CNKM/clash-verge-slim）：发布包 clash-verge-slim-v<X.Y.Z>-win64.zip
+bool SelectAppRelease(const ReleaseInfo& info, AppReleaseInfo* out, std::wstring* err) {
+  if (info.tag.empty()) {
+    *err = i18n::T("err.no_tag_name");
+    return false;
+  }
+  std::wstring ver = info.tag;
+  if (!ver.empty() && (ver[0] == L'v' || ver[0] == L'V')) ver.erase(0, 1);
+  const ReleaseAsset* a = FindReleaseAsset(info, L"clash-verge-slim-v" + ver + L"-win64.zip");
+  if (!a) {
+    a = FindReleaseAssetIf(info, [](const std::wstring& n) {
+      return n.size() > 4 && n.compare(n.size() - 4, 4, L".zip") == 0;
+    });
+  }
+  if (!a) {
+    *err = i18n::T("err.no_app_asset");
+    return false;
+  }
+  out->tag = info.tag;
+  out->html_url = info.html_url.empty() ? L"https://github.com/CNKM/clash-verge-slim/releases" : info.html_url;
+  out->asset_id = a->id;
+  out->size = a->size;
+  out->asset_name = a->name;
+  return true;
+}
+
+bool FetchLatestCoreRelease(CoreReleaseInfo* out, std::wstring* err, const std::wstring& proxy) {
+  ReleaseInfo ri;
+  if (!FetchLatestRelease(L"MetaCubeX/mihomo", &ri, err, proxy)) return false;
+  return SelectCoreRelease(ri, out, err);
+}
+
+bool FetchLatestAppRelease(AppReleaseInfo* out, std::wstring* err, const std::wstring& proxy) {
+  ReleaseInfo ri;
+  if (!FetchLatestRelease(L"CNKM/clash-verge-slim", &ri, err, proxy)) return false;
+  return SelectAppRelease(ri, out, err);
 }
 
 bool DownloadCoreAsset(long long asset_id, const std::wstring& dest,
@@ -472,44 +566,9 @@ bool DownloadCoreAsset(long long asset_id, const std::wstring& dest,
 }
 
 bool FetchLatestGeoRelease(GeoReleaseInfo* out, std::wstring* err, const std::wstring& proxy) {
-  Handles h;
-  long long len = 0;
-  if (!OpenGet(L"https://api.github.com/repos/MetaCubeX/meta-rules-dat/releases/latest", L"application/vnd.github+json",
-               &h, &len, err, proxy)) {
-    return false;
-  }
-  std::string body;
-  if (!ReadAll(h.req, &body, err)) return false;
-  try {
-    const auto j = nlohmann::json::parse(body);
-    std::wstring pub = U82W(j.value("published_at", std::string()));
-    if (pub.size() >= 10) pub = pub.substr(0, 10);
-    if (pub.empty()) {
-      *err = L"响应缺少 published_at";
-      return false;
-    }
-    GeoReleaseInfo r;
-    r.published = pub;
-    if (j.contains("assets") && j["assets"].is_array()) {
-      for (const auto& a : j["assets"]) {
-        const std::string name = a.value("name", std::string());
-        const long long id = a.value("id", 0LL);
-        const long long size = a.value("size", 0LL);
-        if (name == "geoip.dat") { r.geoip_dat_id = id; r.geoip_dat_size = size; }
-        else if (name == "geosite.dat") { r.geosite_dat_id = id; r.geosite_dat_size = size; }
-        else if (name == "geoip.metadb") { r.geoip_metadb_id = id; r.geoip_metadb_size = size; }
-      }
-    }
-    if (r.geoip_dat_id == 0 || r.geosite_dat_id == 0 || r.geoip_metadb_id == 0) {
-      *err = L"未在 release 中找到 geoip.dat / geosite.dat / geoip.metadb";
-      return false;
-    }
-    *out = r;
-    return true;
-  } catch (const std::exception& e) {
-    *err = L"解析 GeoIP release 失败：" + U82W(e.what());
-    return false;
-  }
+  ReleaseInfo ri;
+  if (!FetchLatestRelease(L"MetaCubeX/meta-rules-dat", &ri, err, proxy)) return false;
+  return SelectGeoRelease(ri, out, err);
 }
 
 namespace {
@@ -523,7 +582,7 @@ bool DownloadOnce(const std::wstring& url, const std::wstring& dest,
   if (!OpenGet(url, L"application/octet-stream", &h, &total, err, proxy)) return false;
   HANDLE f = CreateFileW(dest.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
   if (f == INVALID_HANDLE_VALUE) {
-    *err = L"无法写入下载文件";
+    *err = i18n::T("err.cannot_write");
     return false;
   }
   long long done = 0;
@@ -531,7 +590,7 @@ bool DownloadOnce(const std::wstring& url, const std::wstring& dest,
   for (;;) {
     DWORD avail = 0;
     if (!WinHttpQueryDataAvailable(h.req, &avail)) {
-      *err = L"下载中断（读取失败）";
+      *err = i18n::T("err.download_interrupted");
       ok = false;
       break;
     }
@@ -539,14 +598,14 @@ bool DownloadOnce(const std::wstring& url, const std::wstring& dest,
     std::string chunk(avail, '\0');
     DWORD read = 0;
     if (!WinHttpReadData(h.req, chunk.data(), avail, &read)) {
-      *err = L"下载中断（读取失败）";
+      *err = i18n::T("err.download_interrupted");
       ok = false;
       break;
     }
     if (read == 0) break;
     DWORD wrote = 0;
     if (!WriteFile(f, chunk.data(), read, &wrote, nullptr) || wrote != read) {
-      *err = L"写入下载文件失败";
+      *err = i18n::T("err.write_download");
       ok = false;
       break;
     }
@@ -555,7 +614,7 @@ bool DownloadOnce(const std::wstring& url, const std::wstring& dest,
   }
   CloseHandle(f);
   if (ok && done == 0) {
-    *err = L"下载内容为空";
+    *err = i18n::T("err.empty_download");
     ok = false;
   }
   if (!ok) DeleteFileW(dest.c_str());
@@ -614,23 +673,23 @@ bool RunCapture(const std::wstring& cmdline, std::wstring* out, unsigned long* e
 bool ExtractZipWithTar(const std::wstring& zip, const std::wstring& dest_dir, std::wstring* err) {
   wchar_t sys[MAX_PATH] = { 0 };
   if (GetSystemDirectoryW(sys, MAX_PATH) == 0) {
-    *err = L"找不到系统目录";
+    *err = i18n::T("err.no_system_dir");
     return false;
   }
   const std::wstring tar = std::wstring(sys) + L"\\tar.exe";
   if (GetFileAttributesW(tar.c_str()) == INVALID_FILE_ATTRIBUTES) {
-    *err = L"系统缺少 tar.exe，无法解压";
+    *err = i18n::T("err.no_tar");
     return false;
   }
   CreateDirectoryW(dest_dir.c_str(), nullptr);
   std::wstring out;
   unsigned long code = 1;
   if (!RunCapture(L"\"" + tar + L"\" -xf \"" + zip + L"\" -C \"" + dest_dir + L"\"", &out, &code)) {
-    *err = L"启动 tar.exe 失败";
+    *err = i18n::T("err.tar_spawn");
     return false;
   }
   if (code != 0) {
-    *err = L"解压失败（tar 退出码 " + std::to_wstring(code) + L"）";
+    *err = i18n::TF("err.tar_exit", { std::to_wstring(code) });
     return false;
   }
   return true;
@@ -659,4 +718,4 @@ bool IsNewerVersion(const std::wstring& candidate, const std::wstring& current) 
   return a[2] > b[2];
 }
 
-}  // namespace cvn
+}  // namespace cvs

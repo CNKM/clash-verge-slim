@@ -9,9 +9,9 @@
 1. **src\service\**（单 exe 多模式）：
    - 无参：SCM 服务模式（`ServiceMain`，SERVICE_WIN32_OWN_PROCESS，处理 STOP/SHUTDOWN）；
    - `--console`：交互控制台模式（不装服务，直接建管道处理请求，便于测试）；
-   - `--install` / `--uninstall`：`CreateServiceW` / `DeleteService` / `ChangeServiceConfigW`（服务名 `ClashVergeNativeSvc`，显示名 `Clash Verge Native Service`，LocalSystem，auto start，binPath `"<exe>"`）；
+   - `--install` / `--uninstall`：`CreateServiceW` / `DeleteService` / `ChangeServiceConfigW`（服务名 `ClashVergeSlimSvc`，显示名 `Clash Verge Slim Service`，LocalSystem，auto start，binPath `"<exe>"`）；
    - `--version`。
-2. **管道 IPC**：`\\.\pipe\clash-verge-native-svc`；4 字节 LE 长度 + UTF-8 JSON；`SECURITY_ATTRIBUTES` 允许 SYSTEM/Administrators/当前用户（或 Authenticated Users，权衡写进 output）；请求 `{cmd,...}`，响应 `{ok,error,data}`；命令：
+2. **管道 IPC**：`\\.\pipe\clash-verge-slim-svc`；4 字节 LE 长度 + UTF-8 JSON；`SECURITY_ATTRIBUTES` 允许 SYSTEM/Administrators/当前用户（或 Authenticated Users，权衡写进 output）；请求 `{cmd,...}`，响应 `{ok,error,data}`；命令：
    - `ping`、`stage{core_path,data_dir,config_path}`、`start`（可先 `-t` 预检）、`stop`、`status`（running,pid,last_error）。
 3. **进程管理**：`start` 校验绝对路径存在；已有子进程先停；`CreateProcessW core -d <data_dir> -f <config_path>`（`CREATE_NO_WINDOW`，stdout/stderr 重定向 `<data_dir>\logs\core.log` append）；记录 pid；`stop`：TerminateProcess + Wait；服务停止时清理子进程。日志写 `<data_dir>\logs\service.log`。
 4. **build-service.cmd**：`cl /nologo /O2 /MT /EHsc /utf-8 /std:c++20 /DUNICODE /D_UNICODE /W3 /I src src\service\*.cpp /link /SUBSYSTEM:CONSOLE /OUT:build\verge-svc.exe advapi32.lib user32.lib shell32.lib`（CRLF）。

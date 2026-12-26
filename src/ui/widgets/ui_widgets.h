@@ -1,4 +1,4 @@
-// Clash Verge Native · 共享 UI 控件工具箱（T3 所有；T4 对话框可复用）
+// Clash Verge Slim · 共享 UI 控件工具箱（T3 所有；T4 对话框可复用）
 // 纯 Win2D 自绘：绘制原语、DirectWrite 测量/省略、菜单、tooltip、按钮/chip/复选框样式。
 #pragma once
 #ifndef NOMINMAX
@@ -16,7 +16,7 @@
 
 #include "render/theme.h"
 
-namespace cvn::ui {
+namespace cvs::ui {
 
 namespace w2d = winrt::Microsoft::Graphics::Canvas;
 namespace w2dt = winrt::Microsoft::Graphics::Canvas::Text;
@@ -40,9 +40,9 @@ struct RectF {
 };
 
 // ---------------------------------------------------------------------------
-// Colors (cvn::Color -> Win2D)
+// Colors (cvs::Color -> Win2D)
 // ---------------------------------------------------------------------------
-WinColor W(cvn::Color c, float alpha = 1.0f);
+WinColor W(cvs::Color c, float alpha = 1.0f);
 WinColor Rgb(uint32_t rgb, float alpha = 1.0f);  // not "RGB": wingdi.h defines an RGB() macro
 WinColor Mix(WinColor a, WinColor b, float t);
 
@@ -166,4 +166,4 @@ bool SetClipboardText(HWND owner, const std::wstring& text);
 // Convert CanvasDrawingSession -> the underlying CanvasDevice (Win2D interop).
 CanvasDevice DeviceFromSession(const CanvasDrawingSession& ds);
 
-}  // namespace cvn::ui
+}  // namespace cvs::ui

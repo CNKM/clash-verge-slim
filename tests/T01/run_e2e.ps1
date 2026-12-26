@@ -4,7 +4,7 @@
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$exe = Join-Path $root 'build\ClashVergeNative.exe'
+$exe = Join-Path $root 'build\ClashVergeSlim.exe'
 $sb = 'F:\VAI\home\temp\clash-verge-plan\sandbox-T01'
 if (-not $SubPath) { $SubPath = 'F:\VAI\home\temp\clash-verge-plan\sandbox-sub\sub.yaml' }
 
@@ -22,6 +22,7 @@ if ($script:fails.Count -gt 0) { exit 1 }
 # 1. 准备沙箱
 if (Test-Path $sb) { Remove-Item $sb -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $sb, "$sb\profiles", "$sb\logs", "$sb\out" | Out-Null
+Copy-Item (Join-Path $root 'data\language') (Join-Path $sb 'language') -Recurse -Force
 
 $settings = @"
 mixed_port: 17897
@@ -67,7 +68,7 @@ foreach ($g in @('Country.mmdb', 'geoip.dat', 'geosite.dat', 'ASN.mmdb')) {
   if (Test-Path $src) { Copy-Item $src (Join-Path $sb $g) -Force }
 }
 
-$env:CVN_APP_DIR = $sb
+$env:CVS_APP_DIR = $sb
 
 # 2. --uitest：三页截图（代理 / 订阅 / 设置）
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
@@ -111,8 +112,8 @@ Check ($slog -match 'selftest capture=ok') "selftest.log capture=ok"
 
 # 5. 清理检查：无残留进程、端口释放
 Start-Sleep -Milliseconds 500
-$left = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match '^(ClashVergeNative|verge-mihomo|verge-svc)$' })
-Check ($left.Count -eq 0) "no leftover ClashVergeNative/verge-mihomo/verge-svc processes"
+$left = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match '^(ClashVergeSlim|verge-mihomo|verge-svc)$' })
+Check ($left.Count -eq 0) "no leftover ClashVergeSlim/verge-mihomo/verge-svc processes"
 $ports = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -in 17897, 19097 })
 Check ($ports.Count -eq 0) "test ports 17897/19097 released"
 

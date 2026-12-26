@@ -27,7 +27,7 @@ cl /nologo /O2 /MT /EHsc /utf-8 /std:c++20 /DUNICODE /D_UNICODE /W3 /wd4002 /wd4
   /I src /I src\third_party\yaml-cpp\include ^
   /Fobuild\obj\ /Fdbuild\obj\ ^
   !SRCS! build\obj\app.res ^
-  /link /SUBSYSTEM:WINDOWS /OUT:build\ClashVergeNative.exe /IMPLIB:build\obj\ClashVergeNative.lib ^
+  /link /SUBSYSTEM:WINDOWS /OUT:build\ClashVergeSlim.exe /IMPLIB:build\obj\ClashVergeSlim.lib ^
   d3d11.lib dxgi.lib dcomp.lib d2d1.lib dwrite.lib uuid.lib ole32.lib oleaut32.lib ^
   shcore.lib shell32.lib advapi32.lib user32.lib gdi32.lib winhttp.lib wininet.lib bcrypt.lib ^
   windowscodecs.lib ws2_32.lib comdlg32.lib
@@ -40,4 +40,8 @@ if not exist "build\data\Country.mmdb" if exist "resources\geo\Country.mmdb" cop
 if not exist "build\data\geoip.dat" if exist "resources\geo\geoip.dat" copy /y "resources\geo\geoip.dat" "build\data\" >nul
 if not exist "build\data\geosite.dat" if exist "resources\geo\geosite.dat" copy /y "resources\geo\geosite.dat" "build\data\" >nul
 if not exist "build\data\ASN.mmdb" if exist "resources\geo\ASN.mmdb" copy /y "resources\geo\ASN.mmdb" "build\data\" >nul
-echo built build\ClashVergeNative.exe
+if exist "data\language" (
+  if not exist "build\data\language" mkdir "build\data\language"
+  copy /y "data\language\*.json" "build\data\language\" >nul
+)
+echo built build\ClashVergeSlim.exe

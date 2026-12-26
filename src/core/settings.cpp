@@ -1,11 +1,11 @@
-// Clash Verge Native — 应用设置模型（settings.yaml）
+// Clash Verge Slim — 应用设置模型（settings.yaml）
 #include "core/settings.h"
 
 #include "core/yaml_util.h"
 
 #include <algorithm>
 
-namespace cvn {
+namespace cvs {
 
 namespace {
 template <typename T>
@@ -87,6 +87,7 @@ Settings loadSettings(const std::wstring& dataDir, std::wstring* err) {
     getScalar(root, "controller_port", s.controller_port);
     if (getScalar(root, "mode", tmp)) s.mode = toWide(tmp);
     if (getScalar(root, "log_level", tmp)) s.log_level = toWide(tmp);
+    if (getScalar(root, "language", tmp)) s.language = toWide(tmp);
 
     YAML::Node filters = root["node_filters"];
     if (filters && filters.IsSequence()) {
@@ -118,6 +119,7 @@ bool saveSettings(const std::wstring& dataDir, const Settings& s, std::wstring* 
     root["controller_port"] = s.controller_port;
     root["mode"] = toUtf8(s.mode);
     root["log_level"] = toUtf8(s.log_level);
+    root["language"] = toUtf8(s.language);
     YAML::Node filters(YAML::NodeType::Sequence);
     for (const auto& r : s.node_filters) {
         YAML::Node item(YAML::NodeType::Map);
@@ -129,4 +131,4 @@ bool saveSettings(const std::wstring& dataDir, const Settings& s, std::wstring* 
     return saveYamlFile(settingsPath(dataDir), root, err);
 }
 
-}  // namespace cvn
+}  // namespace cvs

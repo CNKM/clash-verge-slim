@@ -1,10 +1,17 @@
 #include <windows.h>
 
 101 ICON "res\\app.ico"
-102 ICON "res\\tray.ico"
+102 ICON "res\\tray_sysproxy_rule.ico"
+103 ICON "res\\tray_sysproxy_global.ico"
+104 ICON "res\\tray_sysproxy_direct.ico"
+105 ICON "res\\tray_tun_rule.ico"
+106 ICON "res\\tray_tun_global.ico"
+107 ICON "res\\tray_tun_direct.ico"
+108 ICON "res\\tray_off.ico"
+109 ICON "res\\tray_tun_off.ico"
 1 RT_MANIFEST "res\\app.manifest"
 
-; Clash Verge Native (Win32 / Direct2D) — unofficial GPL-3.0 fork based on Clash Verge Rev.
+; Clash Verge Slim (Win32 / Direct2D) — unofficial GPL-3.0 fork based on Clash Verge Rev.
 VS_VERSION_INFO VERSIONINFO
  FILEVERSION 0,1,0,0
  PRODUCTVERSION 0,1,0,0
@@ -19,11 +26,11 @@ BEGIN
     BLOCK "080404b0"
     BEGIN
       VALUE "CompanyName", "VCOLCO (unofficial fork)"
-      VALUE "FileDescription", "Clash Verge Native"
+      VALUE "FileDescription", "Clash Verge Slim"
       VALUE "FileVersion", "0.1.0"
-      VALUE "InternalName", "ClashVergeNative"
-      VALUE "OriginalFilename", "ClashVergeNative.exe"
-      VALUE "ProductName", "Clash Verge Native"
+      VALUE "InternalName", "ClashVergeSlim"
+      VALUE "OriginalFilename", "ClashVergeSlim.exe"
+      VALUE "ProductName", "Clash Verge Slim"
       VALUE "ProductVersion", "0.1.0"
       VALUE "Comments", "Unofficial GPL-3.0 fork based on Clash Verge Rev"
     END

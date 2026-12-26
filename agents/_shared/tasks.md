@@ -46,8 +46,8 @@
 
 - 21:43–21:49 的 7 条反馈全部改码并通过 debug 构建（22:07）：组别芯片按订阅 proxy-groups 顺序（LoadGroupOrder + stable_sort，GLOBAL 排最后）；测速线程 detach + 完成后 Post 回队列（测速中可选节点）；节点整行/测速按钮悬停手型光标（Page::HandAt + WM_SETCURSOR）；状态栏系统代理/TUN 改红/绿圆点；PushNotice 默认 5s TTL + 切换节点通知；订阅卡「编辑」按钮 → 自绘模态编辑名称/URL/YAML 内容（多行编辑器，支持方向键/Home/End/Enter/Tab/点击定位/滚轮/Esc/Ctrl+V 粘贴；当前订阅内容改动保存后重载核心）；设置页「系统代理绕过」加 `?` 说明浮层。顺带修掉订阅卡按钮命中 id 冲突（改 200/230/260/290 分段，删除/设为当前此前点不动）。
 - 验证：uitest out12/out13 三页 capture=ok；实机 PostMessage 点开编辑弹窗、输入 # 生效、Esc 关闭且订阅文件未改（mtime/大小不变）。
-- 收尾（23:59–00:04）：删除临时 DiagLog 重编（build\ClashVergeNative.exe 1,218,048 B，无告警）；管理员卸载 TUN 服务（NotInstalled）；回归 C01 115/115、C02 36/36、B01 通过、S01 17/17、T01 ALL PASS（S01 重建 build\verge-svc.exe 377,344 B @00:04:06）。
-- 收尾核对：ProxyEnable=0、无 ClashVergeNative/verge-mihomo/verge-svc 进程、17897/19097/17898/19098 未监听、服务未安装、无 TUN 适配器。
+- 收尾（23:59–00:04）：删除临时 DiagLog 重编（build\ClashVergeSlim.exe 1,218,048 B，无告警）；管理员卸载 TUN 服务（NotInstalled）；回归 C01 115/115、C02 36/36、B01 通过、S01 17/17、T01 ALL PASS（S01 重建 build\verge-svc.exe 377,344 B @00:04:06）。
+- 收尾核对：ProxyEnable=0、无 ClashVergeSlim/verge-mihomo/verge-svc 进程、17897/19097/17898/19098 未监听、服务未安装、无 TUN 适配器。
 - 待办：Wave 4 发布（release 构建 + zip + GitHub REST 上传）等用户明确喊“发布”；已知未修：关 TUN 慢 20–30s（ServiceClient::Stop 无超时）；人工交互项（托盘菜单、拖动/缩放、确认弹窗、文件选择、关闭到托盘/托盘退出）需用户手验。
 
 ## 2026-12-26 凌晨 · 发布前审查与修复（总包直接实现）

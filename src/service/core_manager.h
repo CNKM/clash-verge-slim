@@ -3,7 +3,7 @@
 #include <mutex>
 #include <string>
 
-namespace cvnsvc {
+namespace cvssvc {
 
 struct CoreStatus {
     bool staged = false;
@@ -46,4 +46,4 @@ private:
     DWORD pid_ = 0;
 };
 
-}  // namespace cvnsvc
+}  // namespace cvssvc

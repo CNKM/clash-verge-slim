@@ -1,4 +1,4 @@
-// Clash Verge Native · 应用控制器（A01）：状态机、命令队列、核心/配置/系统代理/TUN 编排
+// Clash Verge Slim · 应用控制器（A01）：状态机、命令队列、核心/配置/系统代理/TUN 编排
 #pragma once
 #include <atomic>
 #include <condition_variable>
@@ -12,11 +12,12 @@
 #include <vector>
 
 #include "core/core_process.h"
+#include "core/core_update.h"
 #include "core/mihomo_client.h"
 #include "core/profiles.h"
 #include "core/settings.h"
 
-namespace cvn {
+namespace cvs {
 
 enum class CoreState { Stopped = 0, Starting = 1, Running = 2, Failed = 3 };
 
@@ -49,6 +50,8 @@ struct GroupView {
   std::vector<NodeView> nodes;
 };
 
+inline constexpr wchar_t kAppVersion[] = L"0.1.0";
+
 struct AppSnapshot {
   CoreState core_state = CoreState::Stopped;
   std::wstring core_version, core_error;
@@ -64,6 +67,13 @@ struct AppSnapshot {
   std::wstring geo_latest_version, geo_update_msg;
   float geo_update_progress = 0.0f;
   long long geo_update_done = 0, geo_update_total = 0;
+  // 程序自身版本（GitHub Releases）：0 未知 / 1 检查中 / 2 已是最新 / 3 有新版本 /
+  // 4 下载中 / 5 已下载待安装 / 6 正在更新 / 7 失败
+  int app_update_state = 0;
+  std::wstring app_latest_version, app_release_url, app_update_msg;
+  float app_update_progress = 0.0f;
+  long long app_update_done = 0, app_update_total = 0;
+  bool exit_requested = false;
   std::wstring mode = L"rule";
   bool system_proxy = false, tun = false;
   int service_state = 0;  // 0 unknown / 1 not installed / 2 installed stopped / 3 running
@@ -79,7 +89,7 @@ struct AppSnapshot {
   std::map<std::wstring, int> delays;  // node -> ms; -1 = timeout/fail
   std::wstring testing_group;          // 非空 = 正在测速该分组
   std::vector<Notice> notices;
-  std::wstring app_version = L"0.1.0";
+  std::wstring app_version = kAppVersion;
 };
 
 class AppController {
@@ -117,6 +127,9 @@ class AppController {
   void InstallCoreUpdate();
   void CheckGeoUpdate(bool manual);
   void UpdateGeoData();
+  void CheckAppUpdate(bool manual);
+  void DownloadAppUpdate();
+  void InstallAppUpdate();
   void DismissNotice(int id);
   void DismissAllNotices();
   void Notify(int level, const std::wstring& text);  // UI 侧即时提示（toast/notice）
@@ -157,6 +170,12 @@ class AppController {
   void InstallCoreUpdateInternal();
   void CheckGeoUpdateInternal(bool manual);
   void UpdateGeoDataInternal();
+  void CheckAppUpdateInternal(bool manual);
+  // 统一：后台线程查 GitHub Release（独立线程，代理回退由 FetchLatestRelease 处理），完成后 Post 回 worker
+  void FetchReleaseAsync(const std::wstring& repo,
+                         std::function<void(const ReleaseInfo&, bool, const std::wstring&)> done);
+  void DownloadAppUpdateInternal();
+  void InstallAppUpdateInternal();
   void InstallServiceInternal();
   void UninstallServiceInternal();
   void StartTraffic();
@@ -180,7 +199,7 @@ class AppController {
   Profiles profiles_;
   CoreState state_ = CoreState::Stopped;
   std::wstring core_version_, core_error_;
-  bool running_via_service_ = false;
+  std::atomic<bool> running_via_service_{ false };  // UI 线程 Snapshot() 也会读，故用原子量
   unsigned long core_pid_ = 0;
   int service_state_ = 0;
   std::wstring secret_, runtime_path_;
@@ -202,6 +221,11 @@ class AppController {
   long long geo_asset_geoip_dat_ = 0, geo_asset_geosite_dat_ = 0, geo_asset_geoip_metadb_ = 0;
   long long geo_size_geoip_dat_ = 0, geo_size_geosite_dat_ = 0, geo_size_geoip_metadb_ = 0;
   bool geo_auto_checked_ = false;
+  // 程序自身版本（GitHub Releases）更新
+  int app_update_state_ = 0;
+  std::wstring app_latest_version_, app_release_url_, app_update_msg_, app_update_asset_name_, app_update_zip_;
+  long long app_update_asset_id_ = 0, app_update_size_ = 0, app_update_done_ = 0;
+  bool app_auto_checked_ = false, exit_requested_ = false;
   long long start_ms_ = 0;
   std::vector<Notice> notices_;
   int next_notice_id_ = 1;
@@ -230,4 +254,4 @@ class AppController {
   long long last_service_ms_ = 0;
 };
 
-}  // namespace cvn
+}  // namespace cvs

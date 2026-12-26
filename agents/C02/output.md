@@ -8,11 +8,11 @@
 | `src\core\mihomo_client.h/.cpp` | mihomo external-controller REST + `/traffic` WebSocket 客户端（WinHTTP） |
 | `src\core\core_process.h/.cpp` | sidecar 核心进程启动/停止/健康检查 + `IsTcpPortListening` 辅助 |
 | `src\core\sysproxy.h/.cpp` | 系统代理注册表读写 + WinINet 刷新 + 备份/恢复 guard（含纯序列化函数供单测） |
-| `src\core\autostart.h/.cpp` | HKCU Run 开机自启（值名 `ClashVergeNative`） |
+| `src\core\autostart.h/.cpp` | HKCU Run 开机自启（值名 `ClashVergeSlim`） |
 | `tests\C02\test_c02.cpp` | 沙箱集成测试（本地 204 服务 + mihomo 17897/19097） |
 | `tests\C02\build_test.cmd` | 测试编译脚本 → `build\tests\C02\test_c02.exe`（505,344 B，debug） |
 
-## 2. 最终 API（命名空间 `cvn`）
+## 2. 最终 API（命名空间 `cvs`）
 
 `mihomo_client.h`：
 ```cpp
@@ -74,8 +74,8 @@ class AutoStart {
 ## 3. 沙箱实测记录
 命令：
 ```
-cmd /c F:\VAI\home\dev\clash-verge-native\tests\C02\build_test.cmd
-set CVN_APP_DIR=F:\VAI\home\temp\clash-verge-plan\sandbox-C02
+cmd /c F:\VAI\home\dev\clash-verge-slim\tests\C02\build_test.cmd
+set CVS_APP_DIR=F:\VAI\home\temp\clash-verge-plan\sandbox-C02
 build\tests\C02\test_c02.exe
 ```
 结果：**PASS 36 / FAIL 0**，输出存 `temp\clash-verge-plan\sandbox-C02\test_run.txt`。

@@ -4,7 +4,7 @@
 测试：`tests\C01\run_tests.cmd` → **115 passed, 0 failed**（debug，`build\tests\C01\c01_tests.exe`，沙箱 `F:\VAI\home\temp\clash-verge-plan\sandbox-C01`）
 
 ## 1. 交付文件
-- `src\core\yaml_util.h/.cpp`：UTF-8/宽字符转换、路径拼接、递归建目录、`dataDir()`（env `CVN_APP_DIR` 优先，否则 `%APPDATA%\ClashVergeNative`，自动建 `profiles\`、`logs\`）、文件读写、原子写（`.tmp` + `MoveFileExW(REPLACE_EXISTING|WRITE_THROUGH)`）、YAML 读写。
+- `src\core\yaml_util.h/.cpp`：UTF-8/宽字符转换、路径拼接、递归建目录、`dataDir()`（env `CVS_APP_DIR` 优先，否则 `%APPDATA%\ClashVergeSlim`，自动建 `profiles\`、`logs\`）、文件读写、原子写（`.tmp` + `MoveFileExW(REPLACE_EXISTING|WRITE_THROUGH)`）、YAML 读写。
 - `src\core\settings.h/.cpp`：`Settings`、`FilterRule`、`defaultSettings()`、`loadSettings/saveSettings`。
 - `src\core\node_filter.h/.cpp`：`FilterRule` 匹配与 `applyNodeFilter`（过滤 proxies + 清理 proxy-groups 引用）。
 - `src\core\profiles.h/.cpp`：`Profile/Profiles/ProfileExtra/SubscriptionMeta/HttpResult`、profiles.yaml 读写、uid 生成、订阅头解析、WinHTTP 拉取、导入/更新/切换/删除、从 Clash Verge 目录导入。
@@ -13,7 +13,7 @@
 - `src\third_party\nlohmann\json.hpp`（3.12.0）+ `LICENSE.MIT`；`src\third_party\README.md` 记录来源/许可/构建注意。
 - `tests\C01\test_main.cpp`、`tests\C01\fixtures\*`、`tests\C01\run_tests.cmd`。
 
-## 2. 最终 API（`namespace cvn`）
+## 2. 最终 API（`namespace cvs`）
 ```cpp
 // yaml_util.h
 std::string toUtf8(const std::wstring&);  std::wstring toWide(const std::string&);
@@ -165,7 +165,7 @@ rules: [ ...原样保留... ]
 - 本地文件导入（`importFromFile`）同样要求含 proxies/proxy-providers。
 
 ## 8. 测试证据
-`tests\C01\run_tests.cmd`（CRLF，cl 直编到 `build\tests\C01\`，`CVN_APP_DIR=...\sandbox-C01`）：
+`tests\C01\run_tests.cmd`（CRLF，cl 直编到 `build\tests\C01\`，`CVS_APP_DIR=...\sandbox-C01`）：
 - settings 往返（默认 2 条过滤 + 改值保存再读）
 - profiles 往返（remote/local/extra/interval/current）
 - 节点过滤（默认规则 4→3、group 引用清理、NameContains、ServerEquals 大小写）

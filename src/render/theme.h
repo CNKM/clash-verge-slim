@@ -1,7 +1,7 @@
 #pragma once
 #include <cstdint>
 
-namespace cvn {
+namespace cvs {
 
 struct Color {
   uint8_t r, g, b, a;
@@ -38,4 +38,4 @@ constexpr float RESIZE_BORDER = 6.0f;
 constexpr const wchar_t* FONT_FAMILY = L"Microsoft YaHei UI";
 }  // namespace theme
 
-}  // namespace cvn
+}  // namespace cvs

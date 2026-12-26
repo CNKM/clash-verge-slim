@@ -1,4 +1,5 @@
-﻿// Clash Verge Native · 订阅页（U01，按 D01 规格）
+﻿// Clash Verge Slim · 订阅页（U01，按 D01 规格）
+#include "core/i18n.h"
 #include "ui/pages/pages_common.h"
 
 #include <commdlg.h>
@@ -6,7 +7,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace cvn::ui {
+namespace cvs::ui {
 
 namespace {
 
@@ -25,15 +26,15 @@ class ProfilesPage : public Page {
     sb_ = ScrollBarGeom{};
     if (!env.ds) return;
     CanvasDrawingSession ds = *env.ds;
-    cvn::ui::Draw d(ds, DeviceFromSession(ds), env.fontScale, env.w, env.h);
+    cvs::ui::Draw d(ds, DeviceFromSession(ds), env.fontScale, env.w, env.h);
     const AppSnapshot s = AppController::Instance().Snapshot();
     const float cw = env.w;
 
-    d.Text(L"订阅", env.x, env.y, 120.0f, 30.0f, W(theme::TEXT), d.Px(20), 600, 0, 2);
+    d.Text(i18n::T("profiles.title"), env.x, env.y, 120.0f, 30.0f, W(theme::TEXT), d.Px(20), 600, 0, 2);
     const RectF btnUrl{ env.x + cw - 104.0f, env.y + 2.0f, 104.0f, 30.0f };
     const RectF btnFile{ btnUrl.x - 8.0f - 96.0f, env.y + 2.0f, 96.0f, 30.0f };
-    DrawButton(d, btnUrl, L"从 URL 导入", 0, hover_ == 10, false);
-    DrawButton(d, btnFile, L"从文件导入", 1, hover_ == 11, false);
+    DrawButton(d, btnUrl, i18n::T("profiles.from_url"), 0, hover_ == 10, false);
+    DrawButton(d, btnFile, i18n::T("profiles.from_file"), 1, hover_ == 11, false);
     hits_.push_back({ btnUrl, 10 });
     hits_.push_back({ btnFile, 11 });
 
@@ -48,16 +49,16 @@ class ProfilesPage : public Page {
     if (urlCardOpen_) {
       const float h = 112.0f;
       DrawCard(d, env.x, y, cw, h, true);
-      d.Text(L"订阅链接", env.x + 16.0f, y + 10.0f, 120.0f, 18.0f, W(theme::MUTED), d.Px(11), 400, 0, 2);
+      d.Text(i18n::T("profiles.url_label"), env.x + 16.0f, y + 10.0f, 120.0f, 18.0f, W(theme::MUTED), d.Px(11), 400, 0, 2);
       const RectF ir{ env.x + 16.0f, y + 30.0f, cw - 32.0f, 34.0f };
       DrawInputBox(d, ir, urlText_, L"https://example.com/subscribe", urlFocus_);
       hits_.push_back({ ir, 12 });
-      d.Text(L"支持 Clash YAML 订阅链接，导入后自动拉取并设为当前订阅", env.x + 16.0f, y + 68.0f, cw - 200.0f, 18.0f,
+      d.Text(i18n::T("profiles.url_hint"), env.x + 16.0f, y + 68.0f, cw - 200.0f, 18.0f,
              W(theme::DIM), d.Px(10), 400, 0, 2);
       const RectF okR{ env.x + cw - 16.0f - 104.0f, y + 70.0f, 104.0f, 30.0f };
       const RectF cancelR{ okR.x - 8.0f - 72.0f, okR.y, 72.0f, 30.0f };
-      DrawButton(d, cancelR, L"取消", 1, hover_ == 13, false);
-      DrawButton(d, okR, L"导入并更新", 0, hover_ == 14, urlText_.empty());
+      DrawButton(d, cancelR, i18n::T("common.cancel"), 1, hover_ == 13, false);
+      DrawButton(d, okR, i18n::T("profiles.import_update"), 0, hover_ == 14, urlText_.empty());
       hits_.push_back({ cancelR, 13 });
       hits_.push_back({ okR, 14 });
       y += h + 12.0f;
@@ -66,8 +67,8 @@ class ProfilesPage : public Page {
     if (s.profiles.empty()) {
       const float h = 130.0f;
       DrawCard(d, env.x, y, cw, h);
-      d.Text(L"还没有订阅", env.x, y + 40.0f, cw, 24.0f, W(theme::MUTED), d.Px(14), 600, 2, 2);
-      d.Text(L"从 URL 导入或从本地文件导入 Clash 配置", env.x, y + 70.0f, cw, 20.0f, W(theme::DIM), d.Px(11), 400, 2, 2);
+      d.Text(i18n::T("profiles.empty_title"), env.x, y + 40.0f, cw, 24.0f, W(theme::MUTED), d.Px(14), 600, 2, 2);
+      d.Text(i18n::T("profiles.empty_hint"), env.x, y + 70.0f, cw, 20.0f, W(theme::DIM), d.Px(11), 400, 2, 2);
       y += h + 12.0f;
     } else {
       for (size_t i = 0; i < s.profiles.size(); ++i) {
@@ -84,33 +85,33 @@ class ProfilesPage : public Page {
         nx += MeasureText(nameShown, d.Px(13), 600) + 8.0f;
         if (p.is_current) {
           float pw = 0.0f;
-          DrawPill(d, nx, y + 9.0f, L"当前", W(theme::ACCENT), AccentSoftBg(), &pw);
+          DrawPill(d, nx, y + 9.0f, i18n::T("profiles.badge_current"), W(theme::ACCENT), AccentSoftBg(), &pw);
           nx += pw + 6.0f;
         }
         {
           float pw = 0.0f;
-          DrawPill(d, nx, y + 9.0f, p.type == L"local" ? L"本地" : L"远程", W(theme::MUTED), Rgb(0x1B2434), &pw);
+          DrawPill(d, nx, y + 9.0f, p.type == L"local" ? i18n::T("profiles.badge_local") : i18n::T("profiles.badge_remote"), W(theme::MUTED), Rgb(0x1B2434), &pw);
           nx += pw + 6.0f;
         }
         if (p.type != L"local") {
           float pw = 0.0f;
           const bool autoOn = p.allow_auto_update && p.update_interval_minutes > 0;
           const std::wstring t =
-              autoOn ? (L"自动 " + std::to_wstring(std::max(1, p.update_interval_minutes)) + L" 分钟") : L"自动更新关";
+              autoOn ? i18n::TF("profiles.auto_update_on", { std::to_wstring(std::max(1, p.update_interval_minutes)) }) : i18n::T("profiles.auto_update_off");
           DrawPill(d, nx, y + 9.0f, t, autoOn ? W(theme::MUTED) : W(theme::DIM), Rgb(0x1B2434), &pw);
           nx += pw + 6.0f;
         }
         // 副文本
-        std::wstring sub = (p.type == L"local" ? L"导入于 " : L"更新于 ") + FmtTime(p.updated);
+        std::wstring sub = (p.type == L"local" ? i18n::T("profiles.imported_at") : i18n::T("profiles.updated_at")) + FmtTime(p.updated);
         sub += L" · " + FmtUsedTotal(p);
         bool expired = false;
         if (p.has_extra && p.extra.expire > 0) {
           const long long nowSec = static_cast<long long>(::time(nullptr));
           expired = static_cast<long long>(p.extra.expire) < nowSec;
-          sub += expired ? (L" · 已过期（" + FmtTime(p.extra.expire, true) + L"）")
-                         : (L" · 到期 " + FmtTime(p.extra.expire, true));
+          sub += expired ? i18n::TF("profiles.expired_at", { FmtTime(p.extra.expire, true) })
+                         : i18n::TF("profiles.expire_at", { FmtTime(p.extra.expire, true) });
         } else {
-          sub += L" · 到期 —";
+          sub += i18n::T("profiles.expire_none");
         }
         const float subW = cw - 32.0f - 300.0f;
         if (ElideRight(sub, subW, d.Px(11), 400) != sub) tips_.push_back({ env.x + 16.0f, y + 36.0f, subW, 18.0f, sub });
@@ -122,21 +123,21 @@ class ProfilesPage : public Page {
         float bx = env.x + cw - 16.0f;
         const RectF delR{ bx - 56.0f, y + 18.0f, 56.0f, 28.0f };
         bx -= 56.0f + 8.0f;
-        DrawButton(d, delR, L"删除", 2, hover_ == 260 + static_cast<int>(i), false);
+        DrawButton(d, delR, i18n::T("profiles.delete"), 2, hover_ == 260 + static_cast<int>(i), false);
         hits_.push_back({ delR, 260 + static_cast<int>(i) });
         const RectF editR{ bx - 56.0f, y + 18.0f, 56.0f, 28.0f };
         bx -= 56.0f + 8.0f;
-        DrawButton(d, editR, L"编辑", 1, hover_ == 290 + static_cast<int>(i), false);
+        DrawButton(d, editR, i18n::T("profiles.edit"), 1, hover_ == 290 + static_cast<int>(i), false);
         hits_.push_back({ editR, 290 + static_cast<int>(i) });
         if (!p.is_current) {
           const RectF setR{ bx - 80.0f, y + 18.0f, 80.0f, 28.0f };
           bx -= 80.0f + 8.0f;
-          DrawButton(d, setR, L"设为当前", 1, hover_ == 230 + static_cast<int>(i), false);
+          DrawButton(d, setR, i18n::T("profiles.set_current"), 1, hover_ == 230 + static_cast<int>(i), false);
           hits_.push_back({ setR, 230 + static_cast<int>(i) });
         }
         if (p.type != L"local") {
           const RectF updR{ bx - 64.0f, y + 18.0f, 64.0f, 28.0f };
-          DrawButton(d, updR, p.updating ? L"更新中" : L"更新", 1, hover_ == 200 + static_cast<int>(i), p.updating);
+          DrawButton(d, updR, p.updating ? i18n::T("profiles.updating") : i18n::T("profiles.update"), 1, hover_ == 200 + static_cast<int>(i), p.updating);
           hits_.push_back({ updR, 200 + static_cast<int>(i) });
         }
         y += h + 12.0f;
@@ -154,7 +155,7 @@ class ProfilesPage : public Page {
       for (const auto& p : s.profiles) {
         if (p.uid == confirmUid_) name = p.name;
       }
-      DrawModal(d, env, L"删除订阅", L"确定删除「" + name + L"」吗？此操作不可恢复。", L"取消", L"删除", true, hits_, 30, 31);
+      DrawModal(d, env, i18n::T("profiles.delete_title"), i18n::TF("profiles.delete_confirm", { name }), i18n::T("common.cancel"), i18n::T("profiles.delete"), true, hits_, 30, 31);
     }
 
     if (!editUid_.empty()) DrawEditor(d, env);
@@ -362,7 +363,7 @@ class ProfilesPage : public Page {
     return true;
   }
 
-  void DrawEditor(cvn::ui::Draw& d, const PageDrawEnv& env) {
+  void DrawEditor(cvs::ui::Draw& d, const PageDrawEnv& env) {
     const float cw = env.w;
     d.FillRect(env.x - 22.0f, env.y - 18.0f, cw + 44.0f, env.h + 36.0f, Rgb(0x000000, 0.55f));
     const float mw = std::min(cw - 40.0f, 560.0f);
@@ -371,15 +372,15 @@ class ProfilesPage : public Page {
     const float my = env.y + (env.h - mh) * 0.5f;
     d.FillRound(mx, my, mw, mh, 12.0f, Rgb(0x131A28));
     d.StrokeRound(mx, my, mw, mh, 12.0f, Rgb(0x2E3A4F), 1.0f);
-    d.Text(L"编辑订阅", mx + 18.0f, my + 10.0f, 200.0f, 24.0f, W(theme::TEXT), d.Px(14), 600, 0, 2);
-    d.Text(L"Esc 取消 · Enter 保存", mx + 18.0f, my + 10.0f, mw - 36.0f, 24.0f, W(theme::DIM), d.Px(10), 400, 1, 2);
+    d.Text(i18n::T("profiles.edit_title"), mx + 18.0f, my + 10.0f, 200.0f, 24.0f, W(theme::TEXT), d.Px(14), 600, 0, 2);
+    d.Text(i18n::T("profiles.edit_hint"), mx + 18.0f, my + 10.0f, mw - 36.0f, 24.0f, W(theme::DIM), d.Px(10), 400, 1, 2);
 
     const int px11 = d.Px(11);
     float y = my + 42.0f;
     // 名称
-    d.Text(L"名称", mx + 18.0f, y, 60.0f, 30.0f, W(theme::MUTED), px11, 400, 0, 2);
+    d.Text(i18n::T("profiles.name_label"), mx + 18.0f, y, 60.0f, 30.0f, W(theme::MUTED), px11, 400, 0, 2);
     const RectF nameR{ mx + 78.0f, y + 1.0f, mw - 78.0f - 18.0f, 28.0f };
-    DrawInputBox(d, nameR, editName_, L"订阅名称", editField_ == 1);
+    DrawInputBox(d, nameR, editName_, i18n::T("profiles.name_placeholder"), editField_ == 1);
     hits_.push_back({ nameR, 50 });
     y += 36.0f;
     // URL（仅远程订阅可编辑）
@@ -389,28 +390,28 @@ class ProfilesPage : public Page {
       DrawInputBox(d, urlR, editUrl_, L"https://example.com/subscribe", editField_ == 2);
       hits_.push_back({ urlR, 51 });
     } else {
-      DrawInputBox(d, urlR, L"（本地订阅没有 URL）", L"", false);
+      DrawInputBox(d, urlR, i18n::T("profiles.no_url_local"), L"", false);
     }
     y += 36.0f;
     // 自动更新间隔（分钟，0 = 关闭）
-    d.Text(L"自动更新", mx + 18.0f, y, 60.0f, 30.0f, W(theme::MUTED), px11, 400, 0, 2);
+    d.Text(i18n::T("profiles.auto_update_label"), mx + 18.0f, y, 60.0f, 30.0f, W(theme::MUTED), px11, 400, 0, 2);
     const float intW = 72.0f;
     const RectF intR{ mx + 78.0f, y + 1.0f, intW, 28.0f };
     if (editRemote_) {
       DrawInputBox(d, intR, editInterval_, L"1440", editField_ == 3);
       hits_.push_back({ intR, 52 });
-      d.Text(L"分钟自动更新订阅链接内容（0 = 关闭）", intR.right() + 10.0f, y,
+      d.Text(i18n::T("profiles.auto_update_hint"), intR.right() + 10.0f, y,
              mw - 78.0f - 18.0f - intW - 10.0f, 30.0f, W(theme::DIM), px11, 400, 0, 2);
     } else {
-      d.Text(L"本地订阅不自动更新", mx + 78.0f, y, mw - 96.0f, 30.0f, W(theme::DIM), px11, 400, 0, 2);
+      d.Text(i18n::T("profiles.local_no_auto"), mx + 78.0f, y, mw - 96.0f, 30.0f, W(theme::DIM), px11, 400, 0, 2);
     }
     // 底部按钮
     const float btnH = 30.0f;
     const float by = my + mh - 12.0f - btnH;
     const RectF okR{ mx + mw - 18.0f - 84.0f, by, 84.0f, btnH };
     const RectF cancelR{ okR.x - 8.0f - 72.0f, by, 72.0f, btnH };
-    DrawButton(d, cancelR, L"取消", 1, hover_ == 54, false);
-    DrawButton(d, okR, L"保存", 0, hover_ == 53, false);
+    DrawButton(d, cancelR, i18n::T("common.cancel"), 1, hover_ == 54, false);
+    DrawButton(d, okR, i18n::T("profiles.save"), 0, hover_ == 53, false);
     hits_.push_back({ cancelR, 54 });
     hits_.push_back({ okR, 53 });
   }
@@ -427,7 +428,17 @@ class ProfilesPage : public Page {
     wchar_t path[MAX_PATH * 4] = { 0 };
     OPENFILENAMEW ofn{ sizeof(ofn) };
     ofn.hwndOwner = GetActiveWindow();
-    ofn.lpstrFilter = L"Clash 配置 (*.yaml;*.yml)\0*.yaml;*.yml\0所有文件 (*.*)\0*.*\0";
+    std::wstring flt = i18n::T("profiles.filter_clash");
+    flt += L" (*.yaml;*.yml)";
+    flt.push_back(L'\0');
+    flt += L"*.yaml;*.yml";
+    flt.push_back(L'\0');
+    flt += i18n::T("profiles.filter_all");
+    flt += L" (*.*)";
+    flt.push_back(L'\0');
+    flt += L"*.*";
+    flt.push_back(L'\0');
+    ofn.lpstrFilter = flt.c_str();
     ofn.lpstrFile = path;
     ofn.nMaxFile = MAX_PATH * 4;
     ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
@@ -465,4 +476,4 @@ class ProfilesPage : public Page {
 
 std::unique_ptr<Page> CreateProfilesPage(PageCallbacks cb) { return std::make_unique<ProfilesPage>(std::move(cb)); }
 
-}  // namespace cvn::ui
+}  // namespace cvs::ui

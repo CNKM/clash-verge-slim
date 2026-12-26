@@ -16,7 +16,7 @@
 | `tests\S01\svc_test.cpp` | 测试客户端（C++，WinHTTP 校验 controller） |
 | `tests\S01\run_test.cmd` | 构建服务 + 构建测试 + 跑沙箱测试 |
 
-构建产物：`build\verge-svc.exe`（debug，377,344 B）。`--version` 输出 `Clash Verge Native Service 0.1.0`。
+构建产物：`build\verge-svc.exe`（debug，377,344 B）。`--version` 输出 `Clash Verge Slim Service 0.1.0`。
 构建命令：`build-service.cmd`（唯一输出目录 `build\`，对象放 `build\obj\svc\`，不污染 GUI 的 `build\obj\`）。
 
 ## 2. 实测结果（2026-12-25 00:02）
@@ -49,7 +49,7 @@ SUMMARY pass=17 fail=0
 
 ## 3. IPC 协议
 
-- 管道名：`\\.\pipe\clash-verge-native-svc`（`PIPE_ACCESS_DUPLEX`，`PIPE_TYPE_BYTE|PIPE_READMODE_BYTE|PIPE_WAIT|PIPE_REJECT_REMOTE_CLIENTS`，`FILE_FLAG_FIRST_PIPE_INSTANCE`）。
+- 管道名：`\\.\pipe\clash-verge-slim-svc`（`PIPE_ACCESS_DUPLEX`，`PIPE_TYPE_BYTE|PIPE_READMODE_BYTE|PIPE_WAIT|PIPE_REJECT_REMOTE_CLIENTS`，`FILE_FLAG_FIRST_PIPE_INSTANCE`）。
 - 帧格式：4 字节小端无符号长度（上限 1 MiB）+ UTF-8 JSON；一条连接可连续发多条请求；客户端关闭或 `shutdown` 结束。
 - 请求：`{"cmd":"...", ...}`；响应：`{"ok":bool,"error":"...","data":{...}}`。
 
@@ -66,18 +66,18 @@ SUMMARY pass=17 fail=0
 
 日志：
 - 核心日志：`<data_dir>\logs\core.log`（append）。
-- 服务日志：`<data_dir>\logs\service.log`；尚未 stage 时落 `C:\ProgramData\ClashVergeNative\logs\service.log`。
+- 服务日志：`<data_dir>\logs\service.log`；尚未 stage 时落 `C:\ProgramData\ClashVergeSlim\logs\service.log`。
 - `--console` 同时把 `[verge-svc] ...` 打到 stderr。
 
 ## 4. ACL 与安全设计
 
 - 管道 SDDL：`D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGW;;;<AllowedUserSid>)`
   - `SY`（LocalSystem）、`BA`（Administrators）完全控制；`<AllowedUserSid>` 只给读写。
-  - 服务模式：`<AllowedUserSid>` 来自 `HKLM\SOFTWARE\ClashVergeNative\AllowedUserSid`，由 `--install`（UAC 提权、仍是安装者用户令牌）写入；缺失时退化为仅 SYSTEM+Administrators（GUI 需管理员才能连）。
+  - 服务模式：`<AllowedUserSid>` 来自 `HKLM\SOFTWARE\ClashVergeSlim\AllowedUserSid`，由 `--install`（UAC 提权、仍是安装者用户令牌）写入；缺失时退化为仅 SYSTEM+Administrators（GUI 需管理员才能连）。
   - `--console` 模式：用当前进程用户 SID（测试已验证同用户可连）。
 - `PIPE_REJECT_REMOTE_CLIENTS`：拒绝远程客户端；`FILE_FLAG_FIRST_PIPE_INSTANCE`：防止双服务实例并存。
 - 提权面收窄：`stage` 只接受文件名含 `mihomo` 且以 `.exe` 结尾的 core（防止任意 exe 以 SYSTEM 启动）；config/data 必须是已存在的绝对路径。
-- 安装/卸载：`--install` 创建 `ClashVergeNativeSvc`（`SERVICE_WIN32_OWN_PROCESS`、`SERVICE_AUTO_START`、`LocalSystem`、binPath `"<exe>"`，已存在则 `ChangeServiceConfigW` 更新并尝试启动）；`--uninstall` 停止并 `DeleteService`，清理注册表值。**本次未执行**（需管理员，留阶段 5）。
+- 安装/卸载：`--install` 创建 `ClashVergeSlimSvc`（`SERVICE_WIN32_OWN_PROCESS`、`SERVICE_AUTO_START`、`LocalSystem`、binPath `"<exe>"`，已存在则 `ChangeServiceConfigW` 更新并尝试启动）；`--uninstall` 停止并 `DeleteService`，清理注册表值。**本次未执行**（需管理员，留阶段 5）。
 - 服务停止：Handler 置 stop 事件；`ServiceMain` 调 `RequestStop()`（用一次管道连接唤醒 `ConnectNamedPipe`）→ detach IPC 线程（避免阻塞在空闲客户端 `ReadFile` 时无法 join）→ `mgr.Stop()` 终止核心 → `SERVICE_STOPPED`。进程退出会清理残留线程。
 
 与上游 `clash-verge-service` 的差异：上游用 `\\.\pipe\clash-verge-service` + HMAC 签名 + 时间戳校验，命令 `GetClash/GetVersion/StartClash/StopClash`，`StartBody{core_type,bin_path,config_dir,config_file,log_file}`；本实现按契约简化为 4 字节长度前缀 JSON + `ping/stage/start/stop/status`，不引入 HMAC（靠管道 ACL + 路径校验），并加 `-t` 预检与 `skip_test`。
@@ -102,14 +102,14 @@ SUMMARY pass=17 fail=0
 
 0. 前置：记录现有 Clash Verge 状态（进程/监听/系统代理）；备份系统代理设置；确认 `D:\Program Files\Clash Verge` 与现有服务不受影响。
 1. 构建：`build-service.cmd`（+ GUI 的 `build.cmd`）；确认 `build\verge-svc.exe` 存在。
-2. 安装（UAC）：管理员执行 `build\verge-svc.exe --install`；`sc query ClashVergeNativeSvc` → `RUNNING`；`reg query HKLM\SOFTWARE\ClashVergeNative /v AllowedUserSid` 有当前用户 SID。
+2. 安装（UAC）：管理员执行 `build\verge-svc.exe --install`；`sc query ClashVergeSlimSvc` → `RUNNING`；`reg query HKLM\SOFTWARE\ClashVergeSlim /v AllowedUserSid` 有当前用户 SID。
 3. 普通用户下 pipe `ping`（GUI 或测试客户端）→ `ok:true, mode:"service"`。
 4. 准备 TUN 测试配置：`runtime.yaml` 含 `tun: {enable: true, stack: system, auto-route: true, auto-detect-interface: true, dns-hijack: [any:53]}`；测试端口用 17899/19099（不碰 7897/9097，也不与现有 Clash Verge 冲突）；系统代理先关闭。
 5. `stage` → `start` → controller `/version` 200；`Get-NetAdapter` 观察 mihomo/wintun 虚拟网卡；对比开/关 TUN 时出口 IP 与直连可达性。
 6. `stop` → 确认虚拟网卡消失、路由恢复、原网络正常。
-7. 回退测试：`sc stop ClashVergeNativeSvc` → GUI 检测到服务停 → 自动关 TUN 回退 sidecar；确认 sidecar 核心能起。
+7. 回退测试：`sc stop ClashVergeSlimSvc` → GUI 检测到服务停 → 自动关 TUN 回退 sidecar；确认 sidecar 核心能起。
 8. 卸载：`verge-svc.exe --uninstall` → `sc query` 报 1060（不存在）、注册表值删除、无残留 mihomo。
-9. 记录：`<data_dir>\logs\service.log`、`core.log`、`C:\ProgramData\ClashVergeNative\logs\service.log`；事件查看器有无服务错误。
+9. 记录：`<data_dir>\logs\service.log`、`core.log`、`C:\ProgramData\ClashVergeSlim\logs\service.log`；事件查看器有无服务错误。
 
 ## 7. wintun 验证清单（阶段 5 首验）
 
@@ -118,23 +118,23 @@ SUMMARY pass=17 fail=0
 - [ ] TUN 启动后 `Get-NetAdapter` 是否出现 mihomo 虚拟网卡、路由表/DNS 是否按 `auto-route`/`dns-hijack` 生效。
 - [ ] 关闭 TUN 后网卡与路由是否干净移除（无残留 198.18.0.1/16 路由）。
 - [ ] 系统代理关闭时 TUN 是否独立生效；系统代理与 TUN 同时开的行为记录。
-- [ ] `<data_dir>` 在用户 `%APPDATA%` 下由 SYSTEM 创建的文件（`cache.db`、`logs\core.log`）属主/ACL 是否影响 GUI 用户后续读写（若影响 → 改核心 data_dir 到 `%ProgramData%\ClashVergeNative\runtime` 或由 GUI 预创建文件授权）。
+- [ ] `<data_dir>` 在用户 `%APPDATA%` 下由 SYSTEM 创建的文件（`cache.db`、`logs\core.log`）属主/ACL 是否影响 GUI 用户后续读写（若影响 → 改核心 data_dir 到 `%ProgramData%\ClashVergeSlim\runtime` 或由 GUI 预创建文件授权）。
 
 ## 8. 风险清单
 
-1. **SYSTEM 写用户目录权限**：核心由 SYSTEM 启动，可能创建属主为 SYSTEM 的 `cache.db`/日志，普通用户后续写入/删除可能失败。阶段 5 首验；备选方案：服务运行核心时把 `data_dir` 放到 `%ProgramData%\ClashVergeNative\runtime`。
+1. **SYSTEM 写用户目录权限**：核心由 SYSTEM 启动，可能创建属主为 SYSTEM 的 `cache.db`/日志，普通用户后续写入/删除可能失败。阶段 5 首验；备选方案：服务运行核心时把 `data_dir` 放到 `%ProgramData%\ClashVergeSlim\runtime`。
 2. **双开/端口冲突**：TUN（SYSTEM）与 sidecar 切换时若旧核心未停，新核心会因端口占用秒退；`start` 已做「先停旧子进程 + 400ms 秒退检测」；GUI 需严格状态机。
 3. **注销/强杀残留**：服务正常 STOP/SHUTDOWN 会停核心；服务被强杀或系统断电可能残留 mihomo（上游有 stop_other_mihomo_processes，本实现未做全局清理）；阶段 5 可加 PID 文件或按进程名清理。
 4. **空闲连接阻塞停止**：服务停止时若客户端保持空闲连接，IPC 线程阻塞在 `ReadFile`；当前 detach 线程后进程退出（服务已 STOPPED）。GUI 侧应使用短连接（每请求新建连接）或请求后立即关闭。
 5. **AllowedUserSid 缺失**：未走 `--install` 或注册表被清 → 服务管道只允许 SYSTEM/Admins；GUI 连不上时提示重新安装服务。
 6. **`-t` 预检开销**：每次 `start` 约 0.4–1s；可传 `skip_test:true`（不建议 GUI 默认跳过）。
-7. **日志路径**：未 stage 前服务日志在 `C:\ProgramData\ClashVergeNative\logs\service.log`；普通用户可能不可写（console 模式静默失败，仅 stderr 可见）。
+7. **日志路径**：未 stage 前服务日志在 `C:\ProgramData\ClashVergeSlim\logs\service.log`；普通用户可能不可写（console 模式静默失败，仅 stderr 可见）。
 8. **服务启动失败码**：`--install` 里 `StartServiceW` 失败仅打印错误码；阶段 5 需检查 `sc query` 与事件日志。
 9. **服务 exe 为 CONSOLE 子系统**：服务模式由 SCM 启动无窗口；但 exe 属性显示为控制台程序（按输入要求）。
 
 ## 9. 接口变更请求（给总包/其他角色）
 
-- **A01（AppController）**：请实现 `ServiceClient`（短连接）：`Ping/Stage/Start/Stop/Status`；安装/卸载通过 `ShellExecuteExW(runas)` 调 `verge-svc.exe --install/--uninstall` 并等待退出码；pipe 名 `\\.\pipe\clash-verge-native-svc`。
+- **A01（AppController）**：请实现 `ServiceClient`（短连接）：`Ping/Stage/Start/Stop/Status`；安装/卸载通过 `ShellExecuteExW(runas)` 调 `verge-svc.exe --install/--uninstall` 并等待退出码；pipe 名 `\\.\pipe\clash-verge-slim-svc`。
 - **C01（runtime_config）**：`runtime.yaml` 需为绝对路径；`data_dir` 已存在；`core_path` 文件名默认 `verge-mihomo.exe`（含 `mihomo` 字样即可通过校验）；TUN 开关通过 runtime 的 `tun.enable` 体现。
 - **契约**：无破坏性变更；建议在契约 §6 补充：服务 `stage` 校验 core 文件名含 `mihomo`；服务日志路径规则；pipe 为短连接更稳。
 
