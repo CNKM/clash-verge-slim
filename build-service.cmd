@@ -15,7 +15,7 @@ cl /nologo /O2 /MT /EHsc /utf-8 /std:c++20 /DUNICODE /D_UNICODE /W3 /wd4002 ^
   /I src /Fobuild\obj\svc\ /Fdbuild\obj\svc\ ^
   src\service\*.cpp ^
   /link /SUBSYSTEM:CONSOLE /OUT:build\verge-svc.exe /IMPLIB:build\obj\svc\verge-svc.lib ^
-  advapi32.lib user32.lib shell32.lib kernel32.lib
+  advapi32.lib user32.lib shell32.lib kernel32.lib bcrypt.lib
 if errorlevel 1 exit /b 1
 
 echo built build\verge-svc.exe

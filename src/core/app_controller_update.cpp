@@ -16,6 +16,7 @@
 
 #include "core/core_update.h"
 #include "core/i18n.h"
+#include "core/service_client.h"
 #include "core/yaml_util.h"
 
 namespace cvs {
@@ -240,6 +241,12 @@ void AppController::InstallCoreUpdateInternal() {
     core_pending_exe_.clear();
   }
   PushNotice(1, i18n::TF("notice.core_updated", { tag }), -1, 8000);
+  // 服务已安装：新核心的 SHA-256 要用一次 UAC 重新钉进 HKLM（服务只跑管理员批准过的核心）
+  if (ServiceClient::QueryServiceState() >= 2) {
+    const std::wstring svc = exe_dir_ + L"\\verge-svc.exe";
+    const ApiResult ar = fileExists(svc) ? ServiceClient::InstallCore(svc, target) : ApiResult::Fail("verge-svc.exe not found");
+    if (!ar.ok) PushNotice(2, i18n::T("notice.svc_core_not_approved"), -1, 8000);
+  }
   if (was_running) {
     // StopCoreInternal 会关掉系统代理；重启核心前恢复用户原来的系统代理开关
     { std::lock_guard<std::mutex> lk(mu_); settings_.system_proxy = keep_sysproxy; }
@@ -419,6 +426,19 @@ void AppController::InstallAppUpdateInternal() {
     app_update_msg_ = i18n::T("err.app_no_exe");
     return;
   }
+  // 发布包里带着新核心：服务已安装时先用一次 UAC 批准它的哈希，
+  // 否则自更新重启后 TUN 会因哈希不符被服务拒绝（失败则中止更新，可重试）
+  const std::wstring newCore = ext + L"\\verge-mihomo.exe";
+  if (ServiceClient::QueryServiceState() >= 2 && fileExists(newCore)) {
+    const std::wstring svc = exe_dir_ + L"\\verge-svc.exe";
+    const ApiResult ar = fileExists(svc) ? ServiceClient::InstallCore(svc, newCore) : ApiResult::Fail("verge-svc.exe not found");
+    if (!ar.ok) {
+      std::lock_guard<std::mutex> lk(mu_);
+      app_update_state_ = 7;
+      app_update_msg_ = i18n::T("notice.svc_core_not_approved");
+      return;
+    }
+  }
   auto psq = [](const std::wstring& in) {
     std::wstring out;
     for (wchar_t c : in) {
@@ -430,23 +450,58 @@ void AppController::InstallAppUpdateInternal() {
   wchar_t tmp[MAX_PATH] = { 0 };
   GetTempPathW(MAX_PATH, tmp);
   const std::wstring script = std::wstring(tmp) + L"clash-verge-slim-update.ps1";
+  // 期望版本：tag 去掉前导 v（与 exe 的 FileVersion 一致）
+  std::wstring expect = tag;
+  while (!expect.empty() && (expect[0] == L'v' || expect[0] == L'V')) expect.erase(0, 1);
+  const std::wstring logPath = data_dir_ + L"\\logs\\app-update.log";
   std::wstring body;
   body += L"$ErrorActionPreference = 'SilentlyContinue'\r\n";
+  body += L"$log = '" + psq(logPath) + L"'\r\n";
+  body += L"function Log($m) { Add-Content -LiteralPath $log -Value ((Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' ' + $m) -Encoding UTF8 }\r\n";
+  body += L"Log 'update script started'\r\n";
   body += L"$procId = " + std::to_wstring(GetCurrentProcessId()) + L"\r\n";
   body += L"for ($i = 0; $i -lt 240; $i++) { if (-not (Get-Process -Id $procId -ErrorAction SilentlyContinue)) { break }; Start-Sleep -Milliseconds 500 }\r\n";
   body += L"Start-Sleep -Milliseconds 700\r\n";
   body += L"$src = '" + psq(ext) + L"'\r\n";
   body += L"$dst = '" + psq(exe_dir_) + L"'\r\n";
+  body += L"$exeDst = Join-Path $dst 'ClashVergeSlim.exe'\r\n";
+  body += L"$bak = Join-Path $dst 'ClashVergeSlim.exe.bak'\r\n";
+  body += L"$expect = '" + psq(expect) + L"'\r\n";
+  body += L"function CopyRetry([string]$from, [string]$to) {\r\n";
+  body += L"  for ($k = 0; $k -lt 30; $k++) {\r\n";
+  body += L"    try { Copy-Item -LiteralPath $from -Destination $to -Force -ErrorAction Stop; return $true } catch { Start-Sleep -Milliseconds 300 }\r\n";
+  body += L"  }\r\n";
+  body += L"  return $false\r\n";
+  body += L"}\r\n";
+  body += L"if (Test-Path -LiteralPath $exeDst) { Copy-Item -LiteralPath $exeDst -Destination $bak -Force }\r\n";
+  body += L"$script:failed = 0\r\n";
   body += L"Get-ChildItem -LiteralPath $src -Recurse -File | ForEach-Object {\r\n";
   body += L"  $rel = $_.FullName.Substring($src.Length + 1)\r\n";
   body += L"  $t = Join-Path $dst $rel\r\n";
   body += L"  $d = Split-Path -Parent $t\r\n";
   body += L"  if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Force -Path $d | Out-Null }\r\n";
-  body += L"  for ($k = 0; $k -lt 30; $k++) {\r\n";
-  body += L"    try { Copy-Item -LiteralPath $_.FullName -Destination $t -Force -ErrorAction Stop; break } catch { Start-Sleep -Milliseconds 300 }\r\n";
-  body += L"  }\r\n";
+  body += L"  if (-not (CopyRetry $_.FullName $t)) { $script:failed++; Log ('copy failed: ' + $rel) }\r\n";
   body += L"}\r\n";
-  body += L"Start-Process -FilePath (Join-Path $dst 'ClashVergeSlim.exe') -WorkingDirectory $dst\r\n";
+  body += L"$ver = ''\r\n";
+  body += L"if (Test-Path -LiteralPath $exeDst) { $ver = (Get-Item -LiteralPath $exeDst).VersionInfo.FileVersion }\r\n";
+  body += L"if ($failed -eq 0 -and $ver -eq $expect) {\r\n";
+  body += L"  Log ('copied ok, version ' + $ver)\r\n";
+  body += L"  $p = Start-Process -FilePath $exeDst -WorkingDirectory $dst -PassThru\r\n";
+  body += L"  Start-Sleep -Milliseconds 2500\r\n";
+  body += L"  if ($p -and -not $p.HasExited) {\r\n";
+  body += L"    Log 'new version is running'\r\n";
+  body += L"    Remove-Item -LiteralPath $bak -Force\r\n";
+  body += L"    Remove-Item -LiteralPath $PSCommandPath -Force\r\n";
+  body += L"    exit 0\r\n";
+  body += L"  }\r\n";
+  body += L"  Log 'new version exited early, rolling back'\r\n";
+  body += L"} else {\r\n";
+  body += L"  Log ('update failed (copyFailed=' + $failed + ', version=' + $ver + ', expect=' + $expect + '), rolling back')\r\n";
+  body += L"}\r\n";
+  body += L"if (Test-Path -LiteralPath $bak) { Copy-Item -LiteralPath $bak -Destination $exeDst -Force }\r\n";
+  body += L"if (Test-Path -LiteralPath $exeDst) { Start-Process -FilePath $exeDst -WorkingDirectory $dst }\r\n";
+  body += L"Log 'rolled back to previous version'\r\n";
+  body += L"Remove-Item -LiteralPath $bak -Force\r\n";
   body += L"Remove-Item -LiteralPath $PSCommandPath -Force\r\n";
   {
     std::ofstream f(script.c_str(), std::ios::binary | std::ios::trunc);

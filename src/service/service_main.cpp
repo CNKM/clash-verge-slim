@@ -8,6 +8,11 @@
 namespace cvssvc {
 namespace {
 
+std::wstring DirOf(const std::wstring& p) {
+    const size_t pos = p.find_last_of(L"\\/");
+    return pos == std::wstring::npos ? std::wstring() : p.substr(0, pos);
+}
+
 SERVICE_STATUS_HANDLE g_statusHandle = nullptr;
 SERVICE_STATUS g_status{};
 HANDLE g_stopEvent = nullptr;
@@ -58,7 +63,15 @@ void WINAPI ServiceMain(DWORD, LPWSTR*) {
     WaitForSingleObject(g_stopEvent, INFINITE);
     AppendLogLine(kFallbackLogPath, "service stop requested");
     server.RequestStop();
-    if (g_ipcThread.joinable()) g_ipcThread.detach();
+    if (g_ipcThread.joinable()) {
+        // 等 IPC 线程真正退出再析构 server / mgr（线程可能还阻塞在管道读上：反复取消它的同步 I/O）
+        const HANDLE ipcThread = g_ipcThread.native_handle();
+        for (int i = 0; i < 30; ++i) {
+            if (WaitForSingleObject(ipcThread, 100) == WAIT_OBJECT_0) break;
+            CancelSynchronousIo(ipcThread);
+        }
+        g_ipcThread.join();
+    }
     mgr.Stop(err);
     g_server = nullptr;
     ReportStatus(SERVICE_STOPPED);
@@ -88,9 +101,21 @@ int RunAsService() {
     return 0;
 }
 
-int RunConsole() {
+int RunConsole(bool strict) {
     CoreManager mgr;
     mgr.SetConsoleMode(true);
+    if (strict) {
+        // 测试用：console 下按服务模式的严格校验跑（受保护目录 / 期望哈希由环境变量给出）
+        wchar_t dir[1024] = {0};
+        wchar_t sha[256] = {0};
+        const DWORD n1 = GetEnvironmentVariableW(L"CVS_SVC_CORE_DIR", dir, 1024);
+        const DWORD n2 = GetEnvironmentVariableW(L"CVS_SVC_CORE_SHA256", sha, 256);
+        if (n1 == 0 || n1 >= 1024 || n2 == 0 || n2 >= 256) {
+            fwprintf(stderr, L"--strict needs CVS_SVC_CORE_DIR and CVS_SVC_CORE_SHA256\n");
+            return 2;
+        }
+        mgr.SetStrictTest(dir, sha);
+    }
     IpcServer server(mgr, true);
     std::wstring err;
     if (!server.Init(err)) {
@@ -142,6 +167,24 @@ int InstallService() {
     if (!sid.empty() && !WriteAllowedUserSidToRegistry(sid, regErr)) {
         fwprintf(stderr, L"WriteAllowedUserSid failed: %ls\n", regErr.c_str());
     }
+    // 方案 A（不复制核心）：把同目录 verge-mihomo.exe 的 SHA-256 钉进 HKLM；服务只跑管理员批准过的核心
+    {
+        std::wstring perr;
+        if (!EnsureProtectedCoreDir(ProtectedCoreDir(), perr)) {
+            fwprintf(stderr, L"protected dir setup failed: %ls\n", perr.c_str());
+        }
+        const std::wstring corePath = DirOf(GetModulePath()) + L"\\verge-mihomo.exe";
+        if (FileExistsW(corePath)) {
+            std::wstring sha, herr;
+            if (Sha256OfFile(corePath, sha, herr) && WriteRegistryString(kRegistryCoreSha256, sha, herr)) {
+                wprintf(L"Core approved: %s\n", sha.c_str());
+            } else {
+                fwprintf(stderr, L"core approval failed: %ls\n", herr.c_str());
+            }
+        } else {
+            fwprintf(stderr, L"verge-mihomo.exe not found next to verge-svc.exe; run: verge-svc.exe --install-core <path>\n");
+        }
+    }
     if (!StartServiceW(svc, 0, nullptr)) {
         DWORD se = GetLastError();
         if (se != ERROR_SERVICE_ALREADY_RUNNING) fwprintf(stderr, L"StartService failed (%lu)\n", se);
@@ -164,7 +207,9 @@ int UninstallService() {
         CloseServiceHandle(scm);
         if (e == ERROR_SERVICE_DOES_NOT_EXIST) {
             wprintf(L"Service not installed: %s\n", kServiceName);
+            DeleteRegistryValue(kRegistryCoreSha256);
             DeleteAllowedUserSidFromRegistry();
+            RemoveDirTree(ProtectedCoreDir());
             return 0;
         }
         fwprintf(stderr, L"OpenService failed (%lu)\n", e);
@@ -183,9 +228,34 @@ int UninstallService() {
     if (!ok) fwprintf(stderr, L"DeleteService failed (%lu)\n", GetLastError());
     CloseServiceHandle(svc);
     CloseServiceHandle(scm);
+    DeleteRegistryValue(kRegistryCoreSha256);
     DeleteAllowedUserSidFromRegistry();
+    RemoveDirTree(ProtectedCoreDir());
     if (ok) wprintf(L"Service uninstalled: %s\n", kServiceName);
     return ok ? 0 : 1;
+}
+
+// 批准一个核心（提权运行）：把它的 SHA-256 写进 HKLM，服务之后只肯启动哈希一致的核心
+int InstallCore(const std::wstring& core_path) {
+    if (core_path.empty() || !FileExistsW(core_path)) {
+        fwprintf(stderr, L"core not found: %ls\n", core_path.c_str());
+        return 1;
+    }
+    std::wstring sha, err;
+    if (!Sha256OfFile(core_path, sha, err)) {
+        fwprintf(stderr, L"hash failed: %ls\n", err.c_str());
+        return 1;
+    }
+    if (!EnsureProtectedCoreDir(ProtectedCoreDir(), err)) {
+        fwprintf(stderr, L"protected dir setup failed: %ls\n", err.c_str());
+        return 1;
+    }
+    if (!WriteRegistryString(kRegistryCoreSha256, sha, err)) {
+        fwprintf(stderr, L"registry write failed (run as administrator?): %ls\n", err.c_str());
+        return 1;
+    }
+    wprintf(L"Core approved: %s\n", sha.c_str());
+    return 0;
 }
 
 }  // namespace cvssvc

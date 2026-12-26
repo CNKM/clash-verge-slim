@@ -71,11 +71,19 @@ bool IpcServer::Init(std::wstring& err) {
 void IpcServer::RequestStop() {
     stopping_ = true;
     if (stop_event_) SetEvent(stop_event_);
+    // 先接一次连接，让阻塞在 ConnectNamedPipe 的线程返回
     HANDLE h = CreateFileW(kPipeName, GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
     if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+    // 若线程正阻塞在 ReadFile（客户端连着但不发数据），取消它的同步 I/O，保证 Run() 能退出
+    HANDLE t = run_thread_.load();
+    if (t && t != GetCurrentThread()) CancelSynchronousIo(t);
 }
 
 void IpcServer::Run() {
+    HANDLE self = nullptr;
+    if (DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &self, 0, FALSE, DUPLICATE_SAME_ACCESS)) {
+        run_thread_.store(self);
+    }
     while (!stopping_) {
         HANDLE hPipe = CreateNamedPipeW(kPipeName, PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
                                         PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
@@ -102,6 +110,8 @@ void IpcServer::Run() {
         DisconnectNamedPipe(hPipe);
         CloseHandle(hPipe);
     }
+    run_thread_.store(nullptr);
+    if (self) CloseHandle(self);
 }
 
 void IpcServer::ServeClient(HANDLE hPipe) {

@@ -265,5 +265,6 @@
   "err.app_spawn": "Failed to start the updater",
   "err.no_app_asset": "No release package (.zip) found in release",
   "settings.about_author": "Author: {0}",
-  "settings.about_source_label": "Source: "
+  "settings.about_source_label": "Source: ",
+  "notice.svc_core_not_approved": "Core updated; the service core is not approved, TUN will refuse to start (reinstall the service to approve it)"
 }

@@ -1,5 +1,21 @@
 # 更新记录
 
+## v0.1.4 — 2026-12-26
+
+- **安全：TUN 服务只运行管理员批准过的核心**（不再允许客户端指定任意可执行文件）：
+  - `verge-svc --install`（提权）时把同目录 `verge-mihomo.exe` 的 SHA-256 写入 `HKLM\SOFTWARE\ClashVergeSlim\CoreSha256`；新增 `verge-svc --install-core <路径>`，只更新该哈希（不复制核心文件）。
+  - 服务模式 `stage` 校验核心哈希（打开文件只共享读并保持句柄到核心停止，防止校验后被调包），哈希不符即拒绝并提示重新批准；`runtime.yaml` 复制到受保护目录 `%ProgramData%\ClashVergeSlim\core\`（ACL：SYSTEM / Administrators 完全控制、Users 只读执行、关继承、属主 Administrators），mihomo 的 `-d` 固定为 `core\data\`，GeoIP 数据用同盘硬链接（跨盘才复制）；`--uninstall` 一并清理。
+  - 设置页「安装更新」替换完核心后、以及程序自更新（发布包自带核心）时，各多一次 UAC 批准新核心哈希；取消则提示 / 中止更新。
+  - console 模式（测试用）保持宽松路径；新增 `tests\S02` 服务安全测试（15 项）。
+- **安全：服务停止竞态**：`RequestStop` 先接一次管道唤醒 `ConnectNamedPipe`，再对 IPC 线程 `CancelSynchronousIo` 打断阻塞读；`ServiceMain` 改为 join IPC 线程后再停止核心 / 销毁对象。
+- **订阅更新 / URL 导入不再卡住控制器线程**：`httpGet` 移到独立线程（自动更新超时 30 s → 15 s），结果 Post 回 worker 再校验 / 落盘 / 重载；订阅更新期间 TUN / 系统代理开关也能立刻执行。
+- **输入框粘贴不再误删选区**：先过滤要插入的内容，为空就不动选区；按「现有长度 − 选区长度 + 插入长度 ≤ 上限」截断后再替换。
+- **端口输入框**：只收数字（键入与粘贴都过滤）；提交时要求整串都是数字（`7897x` 之类拒绝）、不溢出且在 1–65535。
+- **订阅下载错误处理**：`WinHttpQueryDataAvailable` / `WinHttpReadData` 失败时返回错误（`ok=false`），不再把截断内容当成功。
+- **程序自更新脚本加固**：先备份旧 `ClashVergeSlim.exe` → 复制（重试耗尽记失败）→ 校验新 exe 的 FileVersion 等于目标版本 → 启动后 2.5 秒仍在运行才算成功；任一步失败还原备份并启动旧版；日志写到 `<数据目录>\logs\app-update.log`。
+- 新增文案 key `notice.svc_core_not_approved`（中英各 267 → 268 条）；服务与程序链接 `bcrypt.lib`（SHA-256）。
+- 版本号 0.1.3 → 0.1.4（程序、服务、文件版本与清单）。
+
 ## v0.1.3 — 2026-12-26
 
 - **托盘右键菜单改为深色原生风格**：启动时调用 uxtheme `SetPreferredAppMode(ForceDark)` + `FlushMenuThemes`（`src\ui\main\main.cpp` 的 `EnableDarkPopupMenus`），通知区域图标右键菜单跟随 Windows 11 深色原生菜单（炭黑底、细描边、勾选标记、分隔线、悬停高亮）；菜单项与顺序不变（显示主窗口 / 系统代理 / TUN 模式 / 模式：规则·全局·直连 / 退出）。

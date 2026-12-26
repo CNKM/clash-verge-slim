@@ -445,10 +445,21 @@ HttpResult httpGet(const std::wstring& url, int timeout_ms) {
         }
         for (;;) {
             DWORD avail = 0;
-            if (!WinHttpQueryDataAvailable(req, &avail) || avail == 0) break;
+            if (!WinHttpQueryDataAvailable(req, &avail)) {
+                // 读取中途出错：不能把截断内容当成功
+                res.error = L"HTTP read failed (" + std::to_wstring(GetLastError()) + L")";
+                ok = false;
+                break;
+            }
+            if (avail == 0) break;
             std::string chunk(avail, '\0');
             DWORD read = 0;
-            if (!WinHttpReadData(req, chunk.data(), avail, &read) || read == 0) break;
+            if (!WinHttpReadData(req, chunk.data(), avail, &read)) {
+                res.error = L"HTTP read failed (" + std::to_wstring(GetLastError()) + L")";
+                ok = false;
+                break;
+            }
+            if (read == 0) break;
             chunk.resize(read);
             res.body += chunk;
             if (res.body.size() > (64u << 20)) {
@@ -476,6 +487,11 @@ bool importFromUrl(const std::wstring& dataDir, Profiles& p, const std::wstring&
                    std::wstring* newUid, std::wstring* err) {
     if (url.empty()) return fail(err, L"empty URL");
     HttpResult r = httpGet(url);
+    return importFromUrlBody(dataDir, p, url, name, r, newUid, err);
+}
+
+bool importFromUrlBody(const std::wstring& dataDir, Profiles& p, const std::wstring& url, const std::wstring& name,
+                       const HttpResult& r, std::wstring* newUid, std::wstring* err) {
     if (!r.ok) return fail(err, r.error.empty() ? L"HTTP failed" : r.error);
     if (r.status < 200 || r.status >= 300) return fail(err, L"HTTP status " + std::to_wstring(r.status));
     std::wstring verr;
@@ -547,6 +563,20 @@ bool updateProfile(const std::wstring& dataDir, Profiles& p, const std::wstring&
     if (!prof) return fail(err, L"profile not found");
     if (prof->type != L"remote" || prof->url.empty()) return fail(err, L"not a remote profile");
     HttpResult r = httpGet(prof->url);
+    return updateProfileBody(dataDir, p, uid, r, err);
+}
+
+bool updateProfileBody(const std::wstring& dataDir, Profiles& p, const std::wstring& uid, const HttpResult& r,
+                       std::wstring* err) {
+    Profile* prof = nullptr;
+    for (auto& it : p.items) {
+        if (it.uid == uid) {
+            prof = &it;
+            break;
+        }
+    }
+    if (!prof) return fail(err, L"profile not found");
+    if (prof->type != L"remote" || prof->url.empty()) return fail(err, L"not a remote profile");
     if (!r.ok) return fail(err, r.error.empty() ? L"HTTP failed" : r.error);
     if (r.status < 200 || r.status >= 300) return fail(err, L"HTTP status " + std::to_wstring(r.status));
     std::wstring verr;

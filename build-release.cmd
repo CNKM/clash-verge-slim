@@ -40,7 +40,7 @@ cl /nologo /O2 /MT /GL /DNDEBUG /EHsc /utf-8 /std:c++20 /DUNICODE /D_UNICODE /W3
   /I src /Fobuild\obj-release\svc\ /Fdbuild\obj-release\svc\ ^
   src\service\*.cpp ^
   /link /LTCG /OPT:REF /OPT:ICF /SUBSYSTEM:CONSOLE /OUT:build\release\verge-svc.exe /IMPLIB:build\obj-release\verge-svc.lib ^
-  advapi32.lib user32.lib shell32.lib kernel32.lib
+  advapi32.lib user32.lib shell32.lib kernel32.lib bcrypt.lib
 if errorlevel 1 exit /b 1
 
 if exist "data\language" (

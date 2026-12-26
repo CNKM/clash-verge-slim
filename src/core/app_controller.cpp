@@ -939,9 +939,18 @@ std::wstring UrlHostOf(const std::wstring& url) {
 
 void AppController::ImportProfileUrlInternal(const std::wstring& url) {
   if (url.empty()) return;
+  const std::wstring autoName = UrlHostOf(url);
+  // 网络抓取放到独立线程：不阻塞 worker 队列（TUN / 系统代理开关插队才能立刻执行）
+  std::thread([this, url, autoName] {
+    HttpResult r = httpGet(url);
+    if (quitting_.load()) return;
+    Post([this, url, autoName, r] { ApplyProfileImportInternal(url, autoName, r); });
+  }).detach();
+}
+
+void AppController::ApplyProfileImportInternal(const std::wstring& url, const std::wstring& autoName, const HttpResult& r) {
   std::wstring uid, err;
-  std::wstring autoName = UrlHostOf(url);
-  if (!importFromUrl(data_dir_, profiles_, url, autoName, &uid, &err)) {
+  if (!importFromUrlBody(data_dir_, profiles_, url, autoName, r, &uid, &err)) {
     PushNotice(3, i18n::TF("notice.import_failed", { err }));
     return;
   }
@@ -967,12 +976,34 @@ void AppController::ImportProfileFileInternal(const std::wstring& path) {
 }
 
 void AppController::UpdateProfileInternal(const std::wstring& uid) {
+  std::wstring url;
   {
     std::lock_guard<std::mutex> lk(mu_);
+    if (std::find(updating_uids_.begin(), updating_uids_.end(), uid) != updating_uids_.end()) return;
     updating_uids_.push_back(uid);
+    for (const auto& p : profiles_.items) {
+      if (p.uid == uid) {
+        url = (p.type == L"remote") ? p.url : std::wstring();
+        break;
+      }
+    }
   }
+  if (url.empty()) {
+    // 本地订阅 / 找不到：不用联网，直接走失败分支（错误信息与旧逻辑一致）
+    ApplyProfileUpdateInternal(uid, HttpResult{});
+    return;
+  }
+  // 网络抓取放到独立线程：不阻塞 worker 队列（TUN / 系统代理开关插队才能立刻执行）
+  std::thread([this, uid, url] {
+    HttpResult r = httpGet(url, 15000);
+    if (quitting_.load()) return;
+    Post([this, uid, r] { ApplyProfileUpdateInternal(uid, r); });
+  }).detach();
+}
+
+void AppController::ApplyProfileUpdateInternal(const std::wstring& uid, const HttpResult& r) {
   std::wstring err;
-  const bool ok = updateProfile(data_dir_, profiles_, uid, &err);
+  const bool ok = updateProfileBody(data_dir_, profiles_, uid, r, &err);
   {
     std::lock_guard<std::mutex> lk(mu_);
     updating_uids_.erase(std::remove(updating_uids_.begin(), updating_uids_.end(), uid), updating_uids_.end());

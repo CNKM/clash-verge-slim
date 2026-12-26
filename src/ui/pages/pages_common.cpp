@@ -244,14 +244,17 @@ bool InputEditPaste(InputEdit& ed, std::wstring& text, const std::wstring& clip,
     if (accept && !accept(c)) continue;
     ins.push_back(c);
   }
-  if (ed.HasSel()) {
-    text.erase(static_cast<size_t>(ed.Lo()), static_cast<size_t>(ed.Hi() - ed.Lo()));
-    ed.Reset(ed.Lo());
-  }
-  if (ins.empty()) return true;
+  if (ins.empty()) return true;  // 没有可插入内容：不动原选区
+  const size_t selLen = ed.HasSel() ? static_cast<size_t>(ed.Hi() - ed.Lo()) : 0;
+  const size_t after = text.size() - selLen;
   if (maxLen > 0) {
-    if (text.size() >= maxLen) return true;
-    if (text.size() + ins.size() > maxLen) ins.resize(maxLen - text.size());
+    if (after >= maxLen) return true;
+    if (after + ins.size() > maxLen) ins.resize(maxLen - after);
+  }
+  if (ed.HasSel()) {
+    const int lo = ed.Lo();
+    text.erase(static_cast<size_t>(lo), selLen);
+    ed.Reset(lo);
   }
   text.insert(static_cast<size_t>(ed.caret), ins);
   ed.Reset(ed.caret + static_cast<int>(ins.size()));

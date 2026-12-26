@@ -1,5 +1,6 @@
 ﻿// Clash Verge Slim · 设置页（U01，按 D01 规格）
 #include <algorithm>
+#include <cerrno>
 #include <cstdlib>
 #include <utility>
 
@@ -704,7 +705,8 @@ class SettingsPage : public Page {
     if (focus_ == 0) return false;
     std::wstring& buf = (focus_ == 1) ? portText_ : bypassText_;
     InputEdit& ed = (focus_ == 1) ? portEd_ : bypEd_;
-    return InputEditPaste(ed, buf, text, nullptr, focus_ == 1 ? 5 : 0);
+    static const std::function<bool(wchar_t)> digitsOnly = [](wchar_t c) { return c >= L'0' && c <= L'9'; };
+    return InputEditPaste(ed, buf, text, focus_ == 1 ? digitsOnly : nullptr, focus_ == 1 ? 5 : 0);
   }
 
   bool OnKey(unsigned vk, wchar_t ch) override {
@@ -722,14 +724,17 @@ class SettingsPage : public Page {
       else SubmitBypass();
       return true;
     }
-    return InputEditKey(ed, buf, vk, ch, inPx_, nullptr, focus_ == 1 ? 5 : 0);
+    static const std::function<bool(wchar_t)> digitsOnly = [](wchar_t c) { return c >= L'0' && c <= L'9'; };
+    return InputEditKey(ed, buf, vk, ch, inPx_, focus_ == 1 ? digitsOnly : nullptr, focus_ == 1 ? 5 : 0);
   }
 
  private:
   void SubmitPort() {
     wchar_t* end = nullptr;
+    errno = 0;
     const long v = wcstol(portText_.c_str(), &end, 10);
-    if (end == portText_.c_str() || v < 1 || v > 65535) {
+    // 必须整串都是数字（"7897x" 之类拒绝），且不溢出、在 1..65535
+    if (end == portText_.c_str() || *end != L'\0' || errno == ERANGE || v < 1 || v > 65535) {
       errText_ = i18n::T("settings.port_invalid");
       return;
     }

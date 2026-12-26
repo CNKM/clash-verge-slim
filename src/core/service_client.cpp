@@ -205,4 +205,9 @@ ApiResult ServiceClient::Uninstall(const std::wstring& svc_exe_path) {
   return RunElevated(svc_exe_path, L"--uninstall");
 }
 
+ApiResult ServiceClient::InstallCore(const std::wstring& svc_exe_path, const std::wstring& core_path) {
+  const std::wstring params = L"--install-core \"" + core_path + L"\"";
+  return RunElevated(svc_exe_path, params.c_str());
+}
+
 }  // namespace cvs

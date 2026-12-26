@@ -50,7 +50,7 @@ struct GroupView {
   std::vector<NodeView> nodes;
 };
 
-  inline constexpr wchar_t kAppVersion[] = L"0.1.3";
+  inline constexpr wchar_t kAppVersion[] = L"0.1.4";
 
 struct AppSnapshot {
   CoreState core_state = CoreState::Stopped;
@@ -156,6 +156,9 @@ class AppController {
   void ImportProfileUrlInternal(const std::wstring& url);
   void ImportProfileFileInternal(const std::wstring& path);
   void UpdateProfileInternal(const std::wstring& uid);
+  // 网络抓取在独立线程做，结果 Post 回 worker 后由这两个函数落盘
+  void ApplyProfileImportInternal(const std::wstring& url, const std::wstring& autoName, const HttpResult& r);
+  void ApplyProfileUpdateInternal(const std::wstring& uid, const HttpResult& r);
   void SetCurrentProfileInternal(const std::wstring& uid);
   void RemoveProfileInternal(const std::wstring& uid);
   void UpdateProfileMetaInternal(const std::wstring& uid, const std::wstring& name, const std::wstring& url,

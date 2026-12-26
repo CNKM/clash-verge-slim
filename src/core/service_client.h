@@ -30,6 +30,8 @@ class ServiceClient {
   // 通过 UAC（ShellExecuteExW runas）执行 `verge-svc.exe --install/--uninstall` 并等待退出码。
   static ApiResult Install(const std::wstring& svc_exe_path);
   static ApiResult Uninstall(const std::wstring& svc_exe_path);
+  // 提权执行 `verge-svc.exe --install-core <core>`：把核心的 SHA-256 钉进 HKLM（服务只跑管理员批准过的核心）
+  static ApiResult InstallCore(const std::wstring& svc_exe_path, const std::wstring& core_path);
 };
 
 }  // namespace cvs
