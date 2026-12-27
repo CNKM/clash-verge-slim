@@ -6,6 +6,7 @@
 
 #include "core/i18n.h"
 #include "render/render_host.h"
+#include "ui/main/main_window.h"
 #include "ui/widgets/ui_widgets.h"
 
 namespace cvs::ui {
@@ -75,8 +76,7 @@ void CloseToast(Toast* t, bool revealOwner) {
   KillTimer(t->hwnd, kTimerExpire);
   ShowWindow(t->hwnd, SW_HIDE);
   if (revealOwner && t->owner) {
-    ShowWindow(t->owner, SW_SHOWNORMAL);
-    SetForegroundWindow(t->owner);
+    MainWindow::Instance().ShowToFront();
   }
 }
 

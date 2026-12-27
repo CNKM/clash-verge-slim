@@ -1,5 +1,13 @@
 # 更新记录
 
+## v0.1.6 — 2026-12-27
+
+- **修复：双击托盘图标后主窗口只显示、不置前**（窗口恢复到屏幕上，但仍被别的窗口压着）：托盘回调里本进程不是前台进程，`SetForegroundWindow` 被前台锁拦下
+  - 新增 `MainWindow::ShowToFront()`：最小化时 `SW_RESTORE`、否则 `SW_SHOWNORMAL` → `AttachThreadInput` 挂到当前前台线程 → `BringWindowToTop` / `SetForegroundWindow` / `SetActiveWindow` / `SetFocus` → 仍不在前台则 `HWND_TOPMOST` → `HWND_NOTOPMOST` 兜底
+  - 托盘双击、托盘菜单「显示主窗口」、点击启动提示卡统一走它
+- README 中英：托盘一节补充双击托盘图标显示并置前
+- 版本号 0.1.5 → 0.1.6（程序、服务、文件版本与清单）
+
 ## v0.1.5 — 2026-12-26
 
 - **侧栏底部新增「速率 · 累计」两行**（版本号上方）：`↑ 12.3 KB/s · 1.2 GB` / `↓ 1.2 MB/s · 3.4 GB`

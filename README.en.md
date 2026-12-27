@@ -96,7 +96,7 @@ Other clients ship feature conferences. We ship a proxy switch.
 
 ### Version label & self-update
 - About 9 seconds after start a **background thread** checks GitHub Releases (latest of `CNKM/clash-verge-slim`), without blocking the UI; failures are silent
-- The version label is **centered** at the bottom-left of the sidebar (e.g. `v0.1.5`): when up to date it is just the version and not clickable; when an update is available a **small red dot** appears before it and the whole line is clickable → confirmation "Version vX.Y.Z is available. Download and update now?" → "Download & update" → while downloading it reads `v0.1.2 35%` (with the dot) → once downloaded the dot + version come back and a click restarts and updates immediately (`Updating…`); a failed update also shows dot + version, click to retry the download
+- The version label is **centered** at the bottom-left of the sidebar (e.g. `v0.1.6`): when up to date it is just the version and not clickable; when an update is available a **small red dot** appears before it and the whole line is clickable → confirmation "Version vX.Y.Z is available. Download and update now?" → "Download & update" → while downloading it reads `v0.1.2 35%` (with the dot) → once downloaded the dot + version come back and a click restarts and updates immediately (`Updating…`); a failed update also shows dot + version, click to retry the download
 - Download: release package `clash-verge-slim-v<X.Y.Z>-win64.zip` goes to `<data dir>\app-update\`, 8-thread Range parallel with progress
 - Install: extracted to `<data dir>\app-update\extract-<version>` with `ClashVergeSlim.exe` verified → app exits → a temporary PowerShell script waits for the process to exit and **overwrites the app directory in full** with the package (`ClashVergeSlim.exe`, `verge-svc.exe`, `verge-mihomo.exe`, `data\language`, `data\geo`, ...) → relaunches the app
 - **Never touches** your profiles and settings in `%APPDATA%\ClashVergeSlim`
@@ -111,6 +111,7 @@ Chinese UI screenshots: [`docs/screenshots/`](docs/screenshots/).
 
 ### Tray & icons
 - Tray menu: Show window, System proxy, TUN mode, Mode (Rule / Global / Direct), Quit
+- **Double-click the tray icon** (or tray menu -> Show window, or click the startup toast) shows the main window and brings it to the foreground: it attaches to the foreground thread's input queue before `SetForegroundWindow`, and falls back to `HWND_TOPMOST` -> `HWND_NOTOPMOST` if it is still not in front; a minimized window is restored first
 - The close button hides to tray; only tray → Quit stops the core, restores system proxy, turns off TUN and exits
 - Startup toast: a self-drawn card in the bottom-right (icon + "Clash Verge Slim / Started", auto-dismiss after 3.5 s, click to show the window)
 - Single instance; borderless self-drawn window (title bar has only minimize / close — no maximize; resize from any edge); window position / size remembered; DPI aware

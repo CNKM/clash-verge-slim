@@ -31,6 +31,8 @@ class MainWindow {
  public:
   static MainWindow& Instance();
   int Run(HINSTANCE inst, const Options& opt);
+  // 显示主窗口并置前（托盘双击 / 托盘菜单「显示主窗口」/ 点击启动提示卡）
+  void ShowToFront();
 
  private:
   static LRESULT CALLBACK StaticWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);

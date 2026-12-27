@@ -50,7 +50,7 @@ struct GroupView {
   std::vector<NodeView> nodes;
 };
 
-  inline constexpr wchar_t kAppVersion[] = L"0.1.5";
+  inline constexpr wchar_t kAppVersion[] = L"0.1.6";
 
 struct AppSnapshot {
   CoreState core_state = CoreState::Stopped;

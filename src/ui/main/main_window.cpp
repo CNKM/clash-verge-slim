@@ -623,6 +623,33 @@ void MainWindow::Invalidate() {
   if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
+// 显示主窗口并置前。托盘图标 / 提示卡的回调里本进程不是前台进程，直接 SetForegroundWindow 会被前台锁拦下
+// （窗口只显示、不置前）：先把输入队列挂到当前前台线程，再 BringWindowToTop / SetForegroundWindow；
+// 仍不在前台时用 TOPMOST 翻转兜底。最小化（标题栏最小化）时用 SW_RESTORE 还原。
+void MainWindow::ShowToFront() {
+  if (!hwnd_) return;
+  if (IsIconic(hwnd_)) {
+    ShowWindow(hwnd_, SW_RESTORE);
+  } else {
+    ShowWindow(hwnd_, SW_SHOWNORMAL);
+  }
+  const HWND fg = GetForegroundWindow();
+  const DWORD fgThread = fg ? GetWindowThreadProcessId(fg, nullptr) : 0;
+  const DWORD curThread = GetCurrentThreadId();
+  const bool attached = fgThread && fgThread != curThread && AttachThreadInput(curThread, fgThread, TRUE) != 0;
+  BringWindowToTop(hwnd_);
+  SetForegroundWindow(hwnd_);
+  SetActiveWindow(hwnd_);
+  SetFocus(hwnd_);
+  if (attached) AttachThreadInput(curThread, fgThread, FALSE);
+  if (GetForegroundWindow() != hwnd_) {
+    SetWindowPos(hwnd_, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+    SetWindowPos(hwnd_, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
+    SetForegroundWindow(hwnd_);
+  }
+  InvalidateRect(hwnd_, nullptr, FALSE);
+}
+
 namespace {
 // 托盘图标资源：圆盘颜色 = TUN（蓝=关、紫=开）；右下色圈 = 系统代理（灰=关，绿/蓝/紫=开且规则/全局/直连）
 // 0=都没开(蓝+灰)，1..3=系统代理开/TUN关(蓝+绿/蓝/紫)，4..6=TUN开+系统代理开(紫+绿/蓝/紫)，7=TUN开+系统代理关(紫+灰)
@@ -1197,8 +1224,7 @@ LRESULT MainWindow::HandleMessage(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
       }
       if (lp == WM_LBUTTONDBLCLK) {
-        ShowWindow(hwnd, SW_SHOW);
-        SetForegroundWindow(hwnd);
+        ShowToFront();
         return 0;
       }
       return 0;
@@ -1206,8 +1232,7 @@ LRESULT MainWindow::HandleMessage(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
       const UINT cmd = LOWORD(wp);
       AppController& app = AppController::Instance();
       if (cmd == kCmdTrayShow) {
-        ShowWindow(hwnd, SW_SHOW);
-        SetForegroundWindow(hwnd);
+        ShowToFront();
         return 0;
       }
       if (cmd == kCmdTrayExit) {
