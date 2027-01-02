@@ -825,19 +825,31 @@ void AppController::SetTunInternal(bool on) {
     if (sr.ok) {
       auto c = std::make_unique<MihomoClient>(L"127.0.0.1", settings_.controller_port, secret_);
       if (WaitReadyClient(*c, 9000)) {
-        client_ = std::move(c);
-        {
-          std::lock_guard<std::mutex> lk(mu_);
-          running_via_service_ = true;
-          core_pid_ = pid;
-          state_ = CoreState::Running;
+        // 控制器就绪不等于 TUN 适配器已创建：Wintun 创建失败时核心仍会响应 API，但 tun.enable 回到 false。
+        // 必须核实实际状态，否则界面会误报“TUN 已开启”而全局流量并未被接管。
+        bool tun_active = false;
+        for (int i = 0; i < 20; ++i) {
+          ConfigSnapshot cs;
+          if (c->GetConfigs(&cs).ok && cs.tun_enable) { tun_active = true; break; }
+          Sleep(150);
         }
-        StartTraffic();
-        RefreshProxiesInternal();
-        PushNotice(1, i18n::T("notice.tun_on"));
-        return;
+        if (tun_active) {
+          client_ = std::move(c);
+          {
+            std::lock_guard<std::mutex> lk(mu_);
+            running_via_service_ = true;
+            core_pid_ = pid;
+            state_ = CoreState::Running;
+          }
+          StartTraffic();
+          RefreshProxiesInternal();
+          PushNotice(1, i18n::T("notice.tun_on"));
+          return;
+        }
+        sr = ApiResult::Fail("tun adapter not active after start");
+      } else {
+        sr = ApiResult::Fail("controller not ready");
       }
-      sr = ApiResult::Fail("controller not ready");
     }
     ServiceClient::Stop();
     {

@@ -230,6 +230,7 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 - Turning TUN off may take 20–30 seconds to take effect (the background task queue may block meanwhile; to be improved)
 - With TUN on, an unreachable selected node means no network (all traffic goes through the proxy) — that's a subscription / node problem
+- On Windows, if IPv4 forwarding is enabled on the real egress adapter (Windows Mobile Hotspot / ICS enables it), mihomo's own direct outbound dials are captured by its TUN again, which shows up as the whole machine losing connectivity while TUN is on. The app automatically binds the core's outbound traffic to the actual default egress, but it cannot disable forwarding for the administrator: run `Set-NetIPInterface -InterfaceIndex <egress-index> -AddressFamily IPv4 -Forwarding Disabled` in an elevated PowerShell (after turning off Hotspot, confirm forwarding is Disabled)
 - Not included: WebView / Tauri / React, scripts, merge, Connections page, Rules page, Logs page, WebDAV, themes, UWP loopback, Tailscale, global hotkeys — not forgotten, just not wanted
 - Windows 10/11 x64 only: no cross-platform build; if Linux ever happens, it gets its own native Linux build
 - App self-update requires the Release asset to be named `clash-verge-slim-v<X.Y.Z>-win64.zip` (no Release or mismatched name: check fails silently, no red dot / update fails)

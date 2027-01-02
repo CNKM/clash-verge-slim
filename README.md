@@ -230,6 +230,7 @@ Clash Verge Slim <version> · GPL-3.0-only
 
 - 关闭 TUN 可能需要 20–30 秒生效（期间后台任务队列可能被阻塞，待优化）
 - 开启 TUN 后若所选节点不可达会断网（流量全部走代理），属订阅 / 节点问题
+- Windows 上若实际出口网卡的 IPv4 转发处于开启状态（Windows 移动热点 / ICS 等会开启），mihomo 自己的直连出站会被 TUN 再次捕获，表现为开 TUN 后本机断网。程序会自动把核心出站绑定到实际默认出口，但无法替管理员关闭转发；请用管理员 PowerShell 执行 `Set-NetIPInterface -InterfaceIndex <出口网卡索引> -AddressFamily IPv4 -Forwarding Disabled`（关闭热点后确认转发为 Disabled）
 - 不包含：WebView / Tauri / React、脚本、合并、连接页、规则页、日志页、WebDAV、主题、UWP loopback、Tailscale、全局热键——不是漏了，是不做
 - 只有 Windows 10/11 x64：没有跨平台版；哪天真要 Linux，会另写一个原生 Linux 版
 - 程序自更新要求 Release 资产命名为 `clash-verge-slim-v<X.Y.Z>-win64.zip`（仓库无 Release 或资产名不符时：检查静默失败、不显示徽章 / 更新失败）

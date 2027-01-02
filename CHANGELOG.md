@@ -1,5 +1,17 @@
 # 更新记录
 
+## v0.1.7 — 2027-01-02
+
+- **修复：服务模式开启 TUN 后本机断网（核心自己的直连出站被自身 TUN 回灌）**
+  - 根因：物理出口网卡 IPv4 Forwarding 开启时，mihomo 的 DIRECT 拨号会再次被自己的 TUN 捕获并拒绝（核心日志 `reject loopback connection`）；仅靠原来的 `auto-detect-interface: true` 不能避免。
+  - `runtime_config.cpp`：启用 TUN 时枚举默认 IPv4 路由，选择 Up / Connected 且非 Wintun/TUN 的物理出口，写入顶层 `interface-name` 与 `tun.interface-name`，并设 `tun.auto-detect-interface: false`；无可用出口时保留自动检测回退。
+  - 每次生成启用 TUN 的配置分配唯一 Wintun 设备名 `Meta<8位hex>`：服务用 `TerminateProcess` 停核心后，同名 Wintun 设备可能残留为 phantom，下一次创建会静默失败（核心仍存活但 `/configs` 的 `tun.enable` 回到 false，且不会创建适配器）；唯一设备名使连续开关 TUN 均能成功。
+  - 开启 TUN 后轮询 `/configs` 核验 `tun.enable == true` 才进入运行态；核验失败自动停服务核心、恢复 `tun: false` 并回退普通核心，不再误报「TUN 已开启」。
+  - `build.cmd` / `build-release.cmd` 应用目标新增链接 `iphlpapi.lib`；README 中英补充 Windows TUN 与 IPv4 转发限制。
+  - 排查工具位于本地 `tools\tun-watchdog\`（提权看门狗、一次性探测、日志抓取等），仅调试用，未纳入仓库或发布产物。
+- 使用条件：Windows 上需保证实际出口网卡的 IPv4 转发关闭（本机「以太网」原为 `Enabled`，2027-01-02 已改为 `Disabled`）。Windows 移动热点 / ICS 会重新开启转发。
+- 版本号 0.1.6 → 0.1.7（程序、服务、文件版本与清单）。
+
 ## v0.1.6 — 2026-12-27
 
 - **修复：双击托盘图标后主窗口只显示、不置前**（窗口恢复到屏幕上，但仍被别的窗口压着）：托盘回调里本进程不是前台进程，`SetForegroundWindow` 被前台锁拦下

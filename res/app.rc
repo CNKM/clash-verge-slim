@@ -13,8 +13,8 @@
 
 ; Clash Verge Slim (Win32 / Direct2D) — unofficial GPL-3.0 fork based on Clash Verge Rev.
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 0,1,1,0
- PRODUCTVERSION 0,1,1,0
+ FILEVERSION 0,1,7,0
+ PRODUCTVERSION 0,1,7,0
  FILEFLAGSMASK 0x3fL
  FILEFLAGS 0x0L
  FILEOS 0x40004L
@@ -27,11 +27,11 @@ BEGIN
     BEGIN
       VALUE "CompanyName", "VCOLCO (unofficial fork)"
       VALUE "FileDescription", "Clash Verge Slim"
-      VALUE "FileVersion", "0.1.6"
+      VALUE "FileVersion", "0.1.7"
       VALUE "InternalName", "ClashVergeSlim"
       VALUE "OriginalFilename", "ClashVergeSlim.exe"
       VALUE "ProductName", "Clash Verge Slim"
-      VALUE "ProductVersion", "0.1.6"
+      VALUE "ProductVersion", "0.1.7"
       VALUE "Comments", "Unofficial GPL-3.0 fork based on Clash Verge Rev"
     END
   END
