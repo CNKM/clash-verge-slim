@@ -50,7 +50,7 @@ struct GroupView {
   std::vector<NodeView> nodes;
 };
 
-  inline constexpr wchar_t kAppVersion[] = L"0.1.7";
+  inline constexpr wchar_t kAppVersion[] = L"0.1.8";
 
 struct AppSnapshot {
   CoreState core_state = CoreState::Stopped;
@@ -106,7 +106,6 @@ class AppController {
   void StopCore();
   void SetMode(const std::wstring& mode);
   void SelectProxy(const std::wstring& group, const std::wstring& node);
-  void RefreshProxies();
   void TestDelay(const std::wstring& name);
   void TestGroupDelay(const std::wstring& group);
   void SetSystemProxy(bool on);
@@ -119,8 +118,6 @@ class AppController {
   void RemoveProfile(const std::wstring& uid);
   void UpdateProfileMeta(const std::wstring& uid, const std::wstring& name, const std::wstring& url,
                          int auto_update_minutes = -1);
-  void UpdateProfileContent(const std::wstring& uid, const std::wstring& content);
-  std::wstring ReadProfileContent(const std::wstring& uid) const;
   void InstallService();
   void UninstallService();
   void CheckCoreUpdate(bool manual);
@@ -128,11 +125,9 @@ class AppController {
   void InstallCoreUpdate();
   void CheckGeoUpdate(bool manual);
   void UpdateGeoData();
-  void CheckAppUpdate(bool manual);
   void DownloadAppUpdate();
   void InstallAppUpdate();
   void DismissNotice(int id);
-  void DismissAllNotices();
   void Notify(int level, const std::wstring& text);  // UI 侧即时提示（toast/notice）
 
  private:

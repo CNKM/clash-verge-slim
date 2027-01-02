@@ -70,9 +70,6 @@ struct AppReleaseInfo {
   std::wstring asset_name;
 };
 
-// GET https://api.github.com/repos/CNKM/clash-verge-slim/releases/latest
-bool FetchLatestAppRelease(AppReleaseInfo* out, std::wstring* err, const std::wstring& proxy = L"");
-
 // 运行命令（隐藏窗口）并捕获 stdout/stderr；cmdline 形如 "\"C:\\path\\x.exe\" -v"。
 bool RunCapture(const std::wstring& cmdline, std::wstring* out, unsigned long* exit_code);
 

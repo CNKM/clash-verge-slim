@@ -4,45 +4,13 @@
 #include <string>
 
 #include "sysproxy.h"
+#include "core/yaml_util.h"
 
 namespace cvs {
 namespace {
 
 constexpr const wchar_t* kInetSettingsKey =
     L"Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings";
-
-std::string W2U8(const std::wstring& s) {
-    if (s.empty()) return {};
-    int n = WideCharToMultiByte(CP_UTF8, 0, s.data(), (int)s.size(), nullptr, 0, nullptr, nullptr);
-    if (n <= 0) return {};
-    std::string out((size_t)n, '\0');
-    WideCharToMultiByte(CP_UTF8, 0, s.data(), (int)s.size(), out.data(), n, nullptr, nullptr);
-    return out;
-}
-
-std::wstring U82W(const std::string& s) {
-    if (s.empty()) return {};
-    int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), nullptr, 0);
-    if (n <= 0) return {};
-    std::wstring out((size_t)n, L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), out.data(), n);
-    return out;
-}
-
-std::string WinErr(DWORD err) {
-    wchar_t* buf = nullptr;
-    DWORD n = FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM |
-                                 FORMAT_MESSAGE_IGNORE_INSERTS,
-                             nullptr, err, 0, (LPWSTR)&buf, 0, nullptr);
-    std::wstring msg;
-    if (n && buf) {
-        msg.assign(buf, n);
-        while (!msg.empty() && (msg.back() == L'\r' || msg.back() == L'\n' || msg.back() == L' ')) msg.pop_back();
-    }
-    if (buf) LocalFree(buf);
-    if (msg.empty()) msg = L"error " + std::to_wstring(err);
-    return W2U8(msg) + " (" + std::to_string(err) + ")";
-}
 
 std::wstring QueryString(HKEY h, const wchar_t* name) {
     DWORD type = 0, size = 0;
@@ -132,10 +100,10 @@ std::string SysProxy::SerializeState(const SysProxyState& state) {
     out += state.enable ? "1" : "0";
     out += "\n";
     out += "ProxyServer=";
-    out += W2U8(state.server);
+    out += toUtf8(state.server);
     out += "\n";
     out += "ProxyOverride=";
-    out += W2U8(state.override_);
+    out += toUtf8(state.override_);
     out += "\n";
     return out;
 }
@@ -157,10 +125,10 @@ bool SysProxy::ParseState(const std::string& text, SysProxyState* out) {
                 st.enable = (v == "1");
                 saw_enable = true;
             } else if (k == "ProxyServer") {
-                st.server = U82W(v);
+                st.server = toWide(v);
                 saw_server = true;
             } else if (k == "ProxyOverride") {
-                st.override_ = U82W(v);
+                st.override_ = toWide(v);
                 saw_override = true;
             }
         }

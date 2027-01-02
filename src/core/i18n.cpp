@@ -12,6 +12,7 @@
 #include <sstream>
 #include <utility>
 
+#include "core/yaml_util.h"
 #include "third_party/nlohmann/json.hpp"
 
 namespace cvs::i18n {
@@ -22,15 +23,6 @@ std::map<std::string, std::wstring> g_cur;  // 当前语言
 std::map<std::string, std::wstring> g_zh;   // zh-CN 回退
 std::wstring g_lang = L"zh-CN";
 bool g_loaded = false;
-
-std::wstring utf8ToWide(const std::string& s) {
-  if (s.empty()) return std::wstring();
-  const int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), nullptr, 0);
-  if (n <= 0) return std::wstring();
-  std::wstring out(static_cast<size_t>(n), L'\0');
-  MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), out.data(), n);
-  return out;
-}
 
 bool readTextFile(const std::wstring& path, std::string* out) {
   std::ifstream f(path.c_str(), std::ios::binary);
@@ -52,7 +44,7 @@ bool loadJson(const std::wstring& path, std::map<std::string, std::wstring>* out
     const nlohmann::json j = nlohmann::json::parse(body);
     if (!j.is_object()) return false;
     for (auto it = j.begin(); it != j.end(); ++it) {
-      if (it.value().is_string()) (*out)[it.key()] = utf8ToWide(it.value().get<std::string>());
+      if (it.value().is_string()) (*out)[it.key()] = toWide(it.value().get<std::string>());
     }
     return true;
   } catch (...) {
@@ -109,7 +101,7 @@ std::wstring T(const char* key) {
   if (it != g_cur.end()) return it->second;
   auto z = g_zh.find(key);
   if (z != g_zh.end()) return z->second;
-  return utf8ToWide(std::string(key));  // 缺 key → 原样返回 key
+  return toWide(std::string(key));  // 缺 key → 原样返回 key
 }
 
 std::wstring TF(const char* key, std::initializer_list<std::wstring> args) {
@@ -125,11 +117,6 @@ std::wstring TF(const char* key, std::initializer_list<std::wstring> args) {
     ++i;
   }
   return s;
-}
-
-bool Loaded() {
-  std::lock_guard<std::mutex> lk(g_mu);
-  return g_loaded;
 }
 
 }  // namespace cvs::i18n

@@ -19,7 +19,7 @@ struct Settings {
     std::wstring tun_stack = L"system";
     bool auto_launch = false;
     bool silent_start = false;
-    bool dedup_group = true;  // 自动生成“去重节点”分组（只含不重复节点，排第一）
+    bool dedup_group = true;  // 自动生成“去重节点”聚合分组（汇总订阅各组节点去重，独立选择，排第一）
     std::wstring system_proxy_bypass;
     int controller_port = 19097;
     std::wstring mode = L"rule";      // rule / global / direct

@@ -719,20 +719,6 @@ void MainWindow::UpdateTrayIcon() {
   }
 }
 
-void MainWindow::ShowTrayBalloon(const std::wstring& title, const std::wstring& text) {
-  if (!trayAdded_ || !hwnd_) return;
-  NOTIFYICONDATAW nid{ sizeof(nid) };
-  nid.hWnd = hwnd_;
-  nid.uID = kTrayId;
-  nid.uFlags = NIF_INFO;
-  wcsncpy_s(nid.szInfoTitle, title.c_str(), _TRUNCATE);
-  wcsncpy_s(nid.szInfo, text.c_str(), _TRUNCATE);
-  nid.dwInfoFlags = NIIF_INFO;
-  if (!Shell_NotifyIconW(NIM_MODIFY, &nid)) {
-    Log(L"tray balloon failed err=%lu", GetLastError());
-  }
-}
-
 void MainWindow::RemoveTrayIcon() {
   if (!trayAdded_ || !hwnd_) return;
   NOTIFYICONDATAW nid{ sizeof(nid) };
@@ -1167,7 +1153,8 @@ LRESULT MainWindow::HandleMessage(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
           PostMessageW(hwnd, WM_CLOSE, 0, 0);
           return 0;
         }
-        if (!IsIconic(hwnd) && hostReady_) RenderFrame();
+        // 最小化或收进托盘（窗口隐藏）时不做不可见帧的完整布局/GPU 提交；重新显示时立即重绘。
+        if (!IsIconic(hwnd) && IsWindowVisible(hwnd) && hostReady_) RenderFrame();
         return 0;
       }
       if (wp == kTimerPaint) {

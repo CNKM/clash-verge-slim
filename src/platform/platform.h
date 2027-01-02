@@ -56,6 +56,4 @@ class SingleInstance {
   bool already_ = false;
 };
 
-bool is_admin();
-
 }  // namespace cvs::platform

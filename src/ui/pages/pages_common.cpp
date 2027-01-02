@@ -310,11 +310,6 @@ ScaledValue FmtTotalParts(uint64_t bytes) {
   return ScaleToParts(static_cast<double>(bytes), kSizeUnits, 5);
 }
 
-std::wstring FmtRate(uint64_t bytesPerSec) {
-  const ScaledValue p = FmtRateParts(bytesPerSec);
-  return p.num + L" " + p.unit;
-}
-
 std::wstring FmtTraffic(uint64_t bytes) {
   wchar_t buf[64];
   if (bytes < 1024ULL * 1024ULL) {
@@ -422,17 +417,6 @@ float ScrollBarGeom::ScrollForY(float y, float grabDy) const {
   if (travel <= 0.001f) return 0.0f;
   const float t = std::clamp((y - grabDy - (track.y + 3.0f)) / travel, 0.0f, 1.0f);
   return t * maxScroll;
-}
-
-void DrawScrollbar(Draw& d, const PageDrawEnv& env, float top, float viewH, float contentH, float scroll) {
-  if (contentH <= viewH + 1.0f) return;
-  const float trackX = env.x + env.w - 6.0f;
-  const float trackH = viewH - 6.0f;
-  d.FillRound(trackX, top + 3.0f, 4.0f, trackH, 2.0f, Rgb(0x1B2434));
-  const float th = std::max(28.0f, trackH * (viewH / contentH));
-  const float maxScroll = contentH - viewH;
-  const float ty = top + 3.0f + (trackH - th) * (maxScroll > 0.0f ? std::clamp(scroll / maxScroll, 0.0f, 1.0f) : 0.0f);
-  d.FillRound(trackX, ty, 4.0f, th, 2.0f, Rgb(0x3A4A63));
 }
 
 }  // namespace cvs::ui

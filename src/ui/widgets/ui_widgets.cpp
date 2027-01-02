@@ -117,12 +117,6 @@ WinColor Rgb(uint32_t rgb, float alpha) {
                    static_cast<uint8_t>((rgb >> 8) & 0xFF), static_cast<uint8_t>(rgb & 0xFF) };
 }
 
-WinColor Mix(WinColor a, WinColor b, float t) {
-  t = std::clamp(t, 0.0f, 1.0f);
-  auto m = [&](uint8_t x, uint8_t y) { return static_cast<uint8_t>(std::lround(x + (y - x) * t)); };
-  return WinColor{ m(a.A, b.A), m(a.R, b.R), m(a.G, b.G), m(a.B, b.B) };
-}
-
 // ---------------------------------------------------------------------------
 // Text measurement
 // ---------------------------------------------------------------------------
@@ -274,37 +268,6 @@ void Draw::DrawCircle(float cx, float cy, float r, WinColor c, float sw) { ds.Dr
 
 void Draw::FillCircle(float cx, float cy, float r, WinColor c) { ds.FillCircle(cx, cy, r, c); }
 
-void Draw::DrawArc(float cx, float cy, float r, float startRad, float sweepRad, WinColor c, float sw, bool roundCap) {
-  if (sweepRad <= 0.0001f) return;
-  if (dev) {
-    try {
-      const float sx = cx + r * std::cos(startRad);
-      const float sy = cy + r * std::sin(startRad);
-      w2dg::CanvasPathBuilder pb(dev);
-      pb.BeginFigure(sx, sy);
-      pb.AddArc({ cx, cy }, r, r, startRad, sweepRad);
-      pb.EndFigure(w2dg::CanvasFigureLoop::Open);
-      auto geo = w2dg::CanvasGeometry::CreatePath(pb);
-      if (roundCap) {
-        ds.DrawGeometry(geo, c, sw, RoundStroke());
-      } else {
-        ds.DrawGeometry(geo, c, sw);
-      }
-      return;
-    } catch (...) {
-    }
-  }
-  const int steps = std::max(2, static_cast<int>(std::ceil(std::fabs(sweepRad) * 24.0f)));
-  float px = cx + r * std::cos(startRad), py = cy + r * std::sin(startRad);
-  for (int i = 1; i <= steps; ++i) {
-    const float a = startRad + sweepRad * (static_cast<float>(i) / steps);
-    const float nx = cx + r * std::cos(a), ny = cy + r * std::sin(a);
-    ds.DrawLine(px, py, nx, ny, c, sw);
-    px = nx;
-    py = ny;
-  }
-}
-
 void Draw::FillRoundGradient(float x, float y, float ww, float hh, float r, WinColor c0, WinColor c1) {
   if (!dev) {
     FillRound(x, y, ww, hh, r, c0);
@@ -337,50 +300,6 @@ void Draw::TextWrapped(const std::wstring& s, float x, float y, float ww, float 
 // ---------------------------------------------------------------------------
 // Widget drawing
 // ---------------------------------------------------------------------------
-void DrawPrimaryButton(Draw& d, const RectF& r, const std::wstring& label, bool hover, bool disabled) {
-  const int px = d.Px(12);
-  if (disabled) {
-    d.FillRound(r.x, r.y, r.w, r.h, 8.0f, Rgb(col::GHOST_BD));
-    d.Text(label, r.x, r.y, r.w, r.h, W(theme::DIM), px, 600, 2, 2);
-    return;
-  }
-  d.FillRound(r.x, r.y, r.w, r.h, 8.0f, hover ? Rgb(col::PRIMARY_HOVER) : W(theme::ACCENT));
-  d.Text(label, r.x, r.y, r.w, r.h, Rgb(0xFFFFFF), px, 600, 2, 2);
-}
-
-void DrawGhostButton(Draw& d, const RectF& r, const std::wstring& label, bool hover, bool disabled) {
-  const int px = d.Px(12);
-  if (hover && !disabled) d.FillRound(r.x, r.y, r.w, r.h, 8.0f, Rgb(col::GHOST_HOVER_BG));
-  d.StrokeRound(r.x, r.y, r.w, r.h, 8.0f, Rgb(col::GHOST_BD), 1.0f);
-  d.Text(label, r.x, r.y, r.w, r.h, disabled ? W(theme::DIM) : Rgb(col::TEXT_SUB), px, 400, 2, 2);
-}
-
-void DrawChip(Draw& d, const RectF& r, const std::wstring& label, bool checked, bool hover) {
-  const int px = d.Px(11);
-  if (checked) {
-    d.FillRound(r.x, r.y, r.w, r.h, 14.0f, Rgb(0x4C8DFF, 0.14f));
-    d.StrokeRound(r.x, r.y, r.w, r.h, 14.0f, W(theme::ACCENT), 1.0f);
-    d.Text(label, r.x, r.y, r.w, r.h, Rgb(col::CHIP_CHECK_FG), px, 400, 2, 2);
-  } else {
-    if (hover) d.FillRound(r.x, r.y, r.w, r.h, 14.0f, Rgb(0x161E2C));
-    d.StrokeRound(r.x, r.y, r.w, r.h, 14.0f, Rgb(hover ? col::CHIP_HOVER_BD : col::CHIP_BD), 1.0f);
-    d.Text(label, r.x, r.y, r.w, r.h, hover ? Rgb(col::CHIP_HOVER_FG) : W(theme::MUTED), px, 400, 2, 2);
-  }
-}
-
-void DrawCheckbox(Draw& d, float x, float y, bool checked, bool hover) {
-  const float s = 16.0f;
-  if (checked) {
-    d.FillRound(x, y, s, s, 4.0f, W(theme::ACCENT));
-    d.StrokeRound(x, y, s, s, 4.0f, Rgb(col::CHECK_ON_BD), 1.0f);
-    d.DrawLine(x + 4.0f, y + 8.4f, x + 6.8f, y + 11.2f, Rgb(0xFFFFFF), 1.8f);
-    d.DrawLine(x + 6.8f, y + 11.2f, x + 12.2f, y + 5.2f, Rgb(0xFFFFFF), 1.8f);
-  } else {
-    d.FillRound(x, y, s, s, 4.0f, Rgb(col::CHECK_BG));
-    d.StrokeRound(x, y, s, s, 4.0f, Rgb(hover ? 0x4C8DFF : col::CHECK_BD), 1.0f);
-  }
-}
-
 void DrawWinButtonGlyph(Draw& d, const RectF& r, int kind, bool hover) {
   if (hover) {
     if (kind == 2)
@@ -399,16 +318,6 @@ void DrawWinButtonGlyph(Draw& d, const RectF& r, int kind, bool hover) {
     d.DrawLine(cx - 4.0f, cy - 4.0f, cx + 4.0f, cy + 4.0f, c, 1.2f);
     d.DrawLine(cx + 4.0f, cy - 4.0f, cx - 4.0f, cy + 4.0f, c, 1.2f);
   }
-}
-
-void DrawLogo(Draw& d, float x, float y, float size) {
-  const float r = size * 0.28f;
-  d.FillRoundGradient(x, y, size, size, r, W(theme::ACCENT), W(theme::PURPLE));
-  const float sw = size * 0.09f;
-  const float rr = size * 0.19f;
-  const WinColor white = Rgb(0xFFFFFF);
-  d.DrawCircle(x + size * 0.40f, y + size * 0.50f, rr, white, sw);
-  d.DrawCircle(x + size * 0.62f, y + size * 0.50f, rr, white, sw);
 }
 
 void DrawTooltip(Draw& d, const std::wstring& text, float mx, float my, float maxW) {
@@ -430,121 +339,6 @@ void DrawTooltip(Draw& d, const std::wstring& text, float mx, float my, float ma
   d.FillRound(bx, by, bw, bh, 6.0f, Rgb(col::MENU_BG));
   d.StrokeRound(bx, by, bw, bh, 6.0f, Rgb(col::MENU_BD), 1.0f);
   d.TextWrapped(text, bx + pad, by + pad - 1.0f, bw - pad * 2, bh - pad * 2 + 2.0f, Rgb(col::ITEM_TEXT), px);
-}
-
-// ---------------------------------------------------------------------------
-// Menu
-// ---------------------------------------------------------------------------
-void Menu::SetItems(std::vector<MenuItem> it) { items = std::move(it); }
-
-float Menu::ItemHeight(int fontPx) const { return 7.0f + LineHeight(fontPx) + 7.0f; }
-
-void Menu::Layout(float px, float py, int fontPx, float winW, float winH) {
-  const float ih = ItemHeight(fontPx);
-  float mw = 0.0f;
-  float mh = 12.0f;  // padding 6 top + 6 bottom
-  for (const auto& it : items) {
-    if (it.separator) {
-      mh += 11.0f;
-    } else {
-      mw = std::max(mw, MeasureText(it.label, fontPx) + 14.0f + 22.0f);
-      mh += ih;
-    }
-  }
-  w = std::max(120.0f, mw + 12.0f);
-  h = mh;
-  x = px;
-  y = py;
-  if (x + w > winW - 4.0f) x = std::max(4.0f, winW - w - 4.0f);
-  if (y + h > winH - 4.0f) y = std::max(4.0f, py - h);
-  if (x < 4.0f) x = 4.0f;
-  if (y < 4.0f) y = 4.0f;
-}
-
-int Menu::HitTest(float mx, float my, int fontPx) const {
-  if (mx < x || mx >= x + w || my < y || my >= y + h) return -1;
-  const float ih = ItemHeight(fontPx);
-  float cy = y + 6.0f;
-  for (size_t i = 0; i < items.size(); ++i) {
-    if (items[i].separator) {
-      cy += 11.0f;
-      continue;
-    }
-    if (my >= cy && my < cy + ih) return static_cast<int>(i);
-    cy += ih;
-  }
-  return -1;
-}
-
-void Menu::Paint(Draw& d, int hot, int fontPx) const {
-  d.FillRound(x, y, w, h, 8.0f, Rgb(col::MENU_BG));
-  d.StrokeRound(x, y, w, h, 8.0f, Rgb(col::MENU_BD), 1.0f);
-  const float ih = ItemHeight(fontPx);
-  float cy = y + 6.0f;
-  for (size_t i = 0; i < items.size(); ++i) {
-    const auto& it = items[i];
-    if (it.separator) {
-      d.DrawLine(x + 8.0f + 6.0f, cy + 5.5f, x + w - 8.0f - 6.0f, cy + 5.5f, Rgb(col::MENU_SEP), 1.0f);
-      cy += 11.0f;
-      continue;
-    }
-    if (static_cast<int>(i) == hot && it.enabled) {
-      d.FillRound(x + 6.0f, cy, w - 12.0f, ih, 5.0f, Rgb(col::MENU_SEL));
-    }
-    d.Text(it.label, x + 6.0f + 14.0f, cy, w - 12.0f - 36.0f, ih,
-           it.enabled ? Rgb(col::ITEM_TEXT) : W(theme::DIM), fontPx, 400, 0, 2);
-    cy += ih;
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Clipboard
-// ---------------------------------------------------------------------------
-bool GetClipboardText(HWND owner, std::wstring* out) {
-  if (!out) return false;
-  out->clear();
-  bool opened = false;
-  for (int i = 0; i < 5 && !opened; ++i) {
-    opened = OpenClipboard(owner) != FALSE;
-    if (!opened) Sleep(10);
-  }
-  if (!opened) return false;
-  bool ok = false;
-  HANDLE h = GetClipboardData(CF_UNICODETEXT);
-  if (h) {
-    const wchar_t* p = static_cast<const wchar_t*>(GlobalLock(h));
-    if (p) {
-      *out = p;
-      GlobalUnlock(h);
-      ok = true;
-    }
-  }
-  CloseClipboard();
-  return ok;
-}
-
-bool SetClipboardText(HWND owner, const std::wstring& text) {
-  bool opened = false;
-  for (int i = 0; i < 5 && !opened; ++i) {
-    opened = OpenClipboard(owner) != FALSE;
-    if (!opened) Sleep(10);
-  }
-  if (!opened) return false;
-  EmptyClipboard();
-  const size_t bytes = (text.size() + 1) * sizeof(wchar_t);
-  HGLOBAL h = GlobalAlloc(GMEM_MOVEABLE, bytes);
-  bool ok = false;
-  if (h) {
-    void* p = GlobalLock(h);
-    if (p) {
-      memcpy(p, text.c_str(), bytes);
-      GlobalUnlock(h);
-      ok = SetClipboardData(CF_UNICODETEXT, h) != nullptr;
-    }
-    if (!ok) GlobalFree(h);
-  }
-  CloseClipboard();
-  return ok;
 }
 
 }  // namespace cvs::ui

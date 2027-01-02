@@ -168,8 +168,6 @@ class CanvasTextLayout {
   CanvasTextLayout() = default;
   CanvasTextLayout(const CanvasDevice& device, const winrt::hstring& text, const CanvasTextFormat& format, float maxW,
                    float maxH);
-  winrt::Windows::Foundation::Rect LayoutBounds() const;
-  void SetColor(int32_t start, int32_t len, winrt::Windows::UI::Color c);
   void SetFontWeight(int32_t start, int32_t len, winrt::Windows::UI::Text::FontWeight w);
   IDWriteTextLayout* Get() const { return layout_.Get(); }
   explicit operator bool() const { return static_cast<bool>(layout_); }

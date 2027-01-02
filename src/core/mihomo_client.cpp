@@ -9,36 +9,20 @@
 
 #include <atomic>
 #include <cstdio>
+#include <mutex>
 #include <string>
 #include <vector>
 
+#include "core/yaml_util.h"
 #include "mihomo_client.h"
 #include "third_party/nlohmann/json.hpp"
 
 namespace cvs {
 namespace {
 
-std::string W2U8(const std::wstring& s) {
-    if (s.empty()) return {};
-    int n = WideCharToMultiByte(CP_UTF8, 0, s.data(), (int)s.size(), nullptr, 0, nullptr, nullptr);
-    if (n <= 0) return {};
-    std::string out((size_t)n, '\0');
-    WideCharToMultiByte(CP_UTF8, 0, s.data(), (int)s.size(), out.data(), n, nullptr, nullptr);
-    return out;
-}
-
-std::wstring U82W(const std::string& s) {
-    if (s.empty()) return {};
-    int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), nullptr, 0);
-    if (n <= 0) return {};
-    std::wstring out((size_t)n, L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), out.data(), n);
-    return out;
-}
-
 std::string UrlEncode(const std::wstring& w) {
     static const char* kHex = "0123456789ABCDEF";
-    std::string u = W2U8(w);
+    std::string u = toUtf8(w);
     std::string out;
     out.reserve(u.size() * 3);
     for (unsigned char c : u) {
@@ -54,21 +38,6 @@ std::string UrlEncode(const std::wstring& w) {
     return out;
 }
 
-std::string WinErr(DWORD err) {
-    wchar_t* buf = nullptr;
-    DWORD n = FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM |
-                                 FORMAT_MESSAGE_IGNORE_INSERTS,
-                             nullptr, err, 0, (LPWSTR)&buf, 0, nullptr);
-    std::wstring msg;
-    if (n && buf) {
-        msg.assign(buf, n);
-        while (!msg.empty() && (msg.back() == L'\r' || msg.back() == L'\n' || msg.back() == L' ')) msg.pop_back();
-    }
-    if (buf) LocalFree(buf);
-    if (msg.empty()) msg = L"error " + std::to_wstring(err);
-    return W2U8(msg) + " (" + std::to_string(err) + ")";
-}
-
 std::string StatusError(unsigned long status, const std::string& body) {
     std::string msg = "HTTP " + std::to_string(status);
     if (!body.empty()) {
@@ -80,77 +49,89 @@ std::string StatusError(unsigned long status, const std::string& body) {
 
 }  // namespace
 
+struct MihomoClient::Transport {
+    HINTERNET session = nullptr;
+    HINTERNET connect = nullptr;
+    std::mutex mu;
+
+    ~Transport() {
+        if (connect) WinHttpCloseHandle(connect);
+        if (session) WinHttpCloseHandle(session);
+    }
+
+    bool Ensure(const std::wstring& host, int port, std::string* err) {
+        std::lock_guard<std::mutex> lk(mu);
+        if (connect) return true;
+        if (!session) {
+            session = WinHttpOpen(L"ClashVergeSlim/0.1", WINHTTP_ACCESS_TYPE_NO_PROXY, WINHTTP_NO_PROXY_NAME,
+                                  WINHTTP_NO_PROXY_BYPASS, 0);
+            if (!session) {
+                *err = "WinHttpOpen failed: " + winErr(GetLastError());
+                return false;
+            }
+        }
+        connect = WinHttpConnect(session, host.c_str(), (INTERNET_PORT)port, 0);
+        if (!connect) {
+            *err = "WinHttpConnect failed: " + winErr(GetLastError());
+            return false;
+        }
+        return true;
+    }
+};
+
+namespace {
+struct HandleGuard {
+    HINTERNET h = nullptr;
+    ~HandleGuard() {
+        if (h) WinHttpCloseHandle(h);
+    }
+};
+}  // namespace
+
 MihomoClient::MihomoClient(std::wstring host, int port, std::wstring secret)
-    : host_(std::move(host)), port_(port), secret_(std::move(secret)) {}
+    : host_(std::move(host)), port_(port), secret_(std::move(secret)), transport_(std::make_shared<Transport>()) {}
+
+MihomoClient::~MihomoClient() = default;
 
 ApiResult MihomoClient::Request(const std::wstring& method, const std::wstring& path,
                                 const std::string& body, HttpResponse* resp, int timeout_ms) const {
     resp->status = 0;
     resp->body.clear();
 
-    HINTERNET hSession = WinHttpOpen(L"ClashVergeSlim/0.1", WINHTTP_ACCESS_TYPE_NO_PROXY,
-                                     WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
-    if (!hSession) return ApiResult::Fail("WinHttpOpen failed: " + WinErr(GetLastError()));
-    WinHttpSetTimeouts(hSession, 2000, 2000, 5000, timeout_ms > 0 ? timeout_ms : 5000);
-
-    HINTERNET hConnect = WinHttpConnect(hSession, host_.c_str(), (INTERNET_PORT)port_, 0);
-    if (!hConnect) {
-        std::string e = WinErr(GetLastError());
-        WinHttpCloseHandle(hSession);
-        return ApiResult::Fail("WinHttpConnect failed: " + e);
-    }
-
-    HINTERNET hRequest = WinHttpOpenRequest(hConnect, method.c_str(), path.c_str(), nullptr,
-                                            WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, 0);
-    if (!hRequest) {
-        std::string e = WinErr(GetLastError());
-        WinHttpCloseHandle(hConnect);
-        WinHttpCloseHandle(hSession);
-        return ApiResult::Fail("WinHttpOpenRequest failed: " + e);
-    }
+    std::string connErr;
+    if (!transport_->Ensure(host_, port_, &connErr)) return ApiResult::Fail(connErr);
+    HandleGuard request;
+    request.h = WinHttpOpenRequest(transport_->connect, method.c_str(), path.c_str(), nullptr, WINHTTP_NO_REFERER,
+                                   WINHTTP_DEFAULT_ACCEPT_TYPES, 0);
+    if (!request.h) return ApiResult::Fail("WinHttpOpenRequest failed: " + winErr(GetLastError()));
+    // 超时可按请求覆盖，共享 session/connect 只负责复用 TCP 连接，不会把慢请求的超时带给其它请求。
+    WinHttpSetTimeouts(request.h, 2000, 2000, 5000, timeout_ms > 0 ? timeout_ms : 5000);
 
     std::wstring headers = L"Authorization: Bearer " + secret_ +
                            L"\r\nContent-Type: application/json\r\nAccept: application/json\r\n";
-    WinHttpAddRequestHeaders(hRequest, headers.c_str(), (DWORD)-1,
+    WinHttpAddRequestHeaders(request.h, headers.c_str(), (DWORD)-1,
                              WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE);
-
-    BOOL sent = WinHttpSendRequest(hRequest, WINHTTP_NO_ADDITIONAL_HEADERS, 0,
-                                   body.empty() ? WINHTTP_NO_REQUEST_DATA : (LPVOID)body.data(),
-                                   (DWORD)body.size(), (DWORD)body.size(), 0);
-    if (!sent) {
-        std::string e = WinErr(GetLastError());
-        WinHttpCloseHandle(hRequest);
-        WinHttpCloseHandle(hConnect);
-        WinHttpCloseHandle(hSession);
-        return ApiResult::Fail("WinHttpSendRequest failed: " + e);
+    if (!WinHttpSendRequest(request.h, WINHTTP_NO_ADDITIONAL_HEADERS, 0,
+                            body.empty() ? WINHTTP_NO_REQUEST_DATA : (LPVOID)body.data(), (DWORD)body.size(),
+                            (DWORD)body.size(), 0)) {
+        return ApiResult::Fail("WinHttpSendRequest failed: " + winErr(GetLastError()));
     }
-
-    if (!WinHttpReceiveResponse(hRequest, nullptr)) {
-        std::string e = WinErr(GetLastError());
-        WinHttpCloseHandle(hRequest);
-        WinHttpCloseHandle(hConnect);
-        WinHttpCloseHandle(hSession);
-        return ApiResult::Fail("WinHttpReceiveResponse failed: " + e);
+    if (!WinHttpReceiveResponse(request.h, nullptr)) {
+        return ApiResult::Fail("WinHttpReceiveResponse failed: " + winErr(GetLastError()));
     }
 
     DWORD status = 0, status_len = sizeof(status);
-    WinHttpQueryHeaders(hRequest, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
-                        WINHTTP_HEADER_NAME_BY_INDEX, &status, &status_len, WINHTTP_NO_HEADER_INDEX);
+    WinHttpQueryHeaders(request.h, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX,
+                        &status, &status_len, WINHTTP_NO_HEADER_INDEX);
     resp->status = status;
-
     for (;;) {
         DWORD avail = 0;
-        if (!WinHttpQueryDataAvailable(hRequest, &avail) || avail == 0) break;
+        if (!WinHttpQueryDataAvailable(request.h, &avail) || avail == 0) break;
         std::string chunk((size_t)avail, '\0');
         DWORD read = 0;
-        if (!WinHttpReadData(hRequest, chunk.data(), avail, &read) || read == 0) break;
+        if (!WinHttpReadData(request.h, chunk.data(), avail, &read) || read == 0) break;
         resp->body.append(chunk.data(), read);
     }
-
-    WinHttpCloseHandle(hRequest);
-    WinHttpCloseHandle(hConnect);
-    WinHttpCloseHandle(hSession);
-
     if (resp->status >= 200 && resp->status < 300) return ApiResult::Ok((int)resp->status);
     return ApiResult::Fail(StatusError(resp->status, resp->body), (int)resp->status);
 }
@@ -185,17 +166,17 @@ ApiResult MihomoClient::Proxies(ProxiesSnapshot* out) const {
             const std::string type = v.value("type", std::string());
             if (v.contains("all") && v["all"].is_array()) {
                 ProxyGroupInfo g;
-                g.name = U82W(name);
-                g.type = U82W(type);
-                if (v.contains("now") && v["now"].is_string()) g.now = U82W(v["now"].get<std::string>());
+                g.name = toWide(name);
+                g.type = toWide(type);
+                if (v.contains("now") && v["now"].is_string()) g.now = toWide(v["now"].get<std::string>());
                 for (const auto& n : v["all"]) {
-                    if (n.is_string()) g.all.push_back(U82W(n.get<std::string>()));
+                    if (n.is_string()) g.all.push_back(toWide(n.get<std::string>()));
                 }
                 snap.groups.push_back(std::move(g));
             } else {
                 ProxyNodeInfo n;
-                n.name = U82W(name);
-                n.type = U82W(type);
+                n.name = toWide(name);
+                n.type = toWide(type);
                 if (v.contains("history") && v["history"].is_array() && !v["history"].empty()) {
                     const auto& h = v["history"].back();
                     if (h.contains("delay") && h["delay"].is_number()) n.delay = h.value("delay", 0);
@@ -211,15 +192,15 @@ ApiResult MihomoClient::Proxies(ProxiesSnapshot* out) const {
 }
 
 ApiResult MihomoClient::SelectProxy(const std::wstring& group, const std::wstring& node) const {
-    std::string body = nlohmann::json{{"name", W2U8(node)}}.dump();
-    std::wstring path = L"/proxies/" + U82W(UrlEncode(group));
+    std::string body = nlohmann::json{{"name", toUtf8(node)}}.dump();
+    std::wstring path = L"/proxies/" + toWide(UrlEncode(group));
     HttpResponse resp;
     return Request(L"PUT", path, body, &resp, 5000);
 }
 
 ApiResult MihomoClient::Delay(const std::wstring& name, const std::wstring& url, int timeout_ms,
                               int* delay_ms) const {
-    std::wstring path = L"/proxies/" + U82W(UrlEncode(name)) + L"/delay?url=" + U82W(UrlEncode(url)) +
+    std::wstring path = L"/proxies/" + toWide(UrlEncode(name)) + L"/delay?url=" + toWide(UrlEncode(url)) +
                         L"&timeout=" + std::to_wstring(timeout_ms);
     HttpResponse resp;
     ApiResult r = Request(L"GET", path, "", &resp, timeout_ms + 4000);
@@ -240,13 +221,13 @@ ApiResult MihomoClient::GetConfigs(ConfigSnapshot* out) const {
     try {
         auto j = nlohmann::json::parse(resp.body);
         ConfigSnapshot c;
-        c.mode = U82W(j.value("mode", std::string()));
+        c.mode = toWide(j.value("mode", std::string()));
         c.mixed_port = j.value("mixed-port", 0);
         c.allow_lan = j.value("allow-lan", false);
         if (j.contains("tun") && j["tun"].is_object()) {
             const auto& t = j["tun"];
             c.tun_enable = t.value("enable", false);
-            c.tun_stack = U82W(t.value("stack", std::string()));
+            c.tun_stack = toWide(t.value("stack", std::string()));
         }
         if (out) *out = std::move(c);
     } catch (const std::exception& e) {
@@ -256,13 +237,13 @@ ApiResult MihomoClient::GetConfigs(ConfigSnapshot* out) const {
 }
 
 ApiResult MihomoClient::SetMode(const std::wstring& mode) const {
-    std::string body = nlohmann::json{{"mode", W2U8(mode)}}.dump();
+    std::string body = nlohmann::json{{"mode", toUtf8(mode)}}.dump();
     HttpResponse resp;
     return Request(L"PATCH", L"/configs", body, &resp, 5000);
 }
 
 ApiResult MihomoClient::Reload(const std::wstring& config_path) const {
-    std::string body = nlohmann::json{{"path", W2U8(config_path)}}.dump();
+    std::string body = nlohmann::json{{"path", toUtf8(config_path)}}.dump();
     HttpResponse resp;
     return Request(L"PUT", L"/configs?force=true", body, &resp, 10000);
 }

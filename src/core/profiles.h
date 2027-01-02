@@ -50,7 +50,6 @@ std::wstring profileFilePath(const std::wstring& dataDir, const Profile& p);
 std::wstring generateUid();
 
 // ---- 订阅响应头解析（纯函数，便于单测）----
-std::string headerValueFromRaw(const std::string& rawHeaders, const std::string& name);
 bool parseSubscriptionUserInfo(const std::string& value, ProfileExtra& out);
 int parseUpdateIntervalMinutes(const std::string& headerValue);
 std::wstring parseContentDispositionFilename(const std::string& header);
@@ -69,21 +68,13 @@ struct HttpResult {
 HttpResult httpGet(const std::wstring& url, int timeout_ms = 30000);
 
 // ---- profile 操作 ----
-bool importFromUrl(const std::wstring& dataDir, Profiles& p, const std::wstring& url, const std::wstring& name,
-                   std::wstring* newUid, std::wstring* err);
 // 用已拉取到的响应落盘（不联网）：控制器在后台线程 httpGet 后把结果 Post 回 worker 再调这两个
 bool importFromUrlBody(const std::wstring& dataDir, Profiles& p, const std::wstring& url, const std::wstring& name,
                        const HttpResult& r, std::wstring* newUid, std::wstring* err);
 bool importFromFile(const std::wstring& dataDir, Profiles& p, const std::wstring& srcPath, const std::wstring& name,
                     std::wstring* newUid, std::wstring* err);
-bool updateProfile(const std::wstring& dataDir, Profiles& p, const std::wstring& uid, std::wstring* err);
 bool updateProfileBody(const std::wstring& dataDir, Profiles& p, const std::wstring& uid, const HttpResult& r,
                        std::wstring* err);
 bool setCurrent(Profiles& p, const std::wstring& uid);
 bool removeProfile(const std::wstring& dataDir, Profiles& p, const std::wstring& uid, std::wstring* err);
-// 从现有 Clash Verge 配置目录导入 remote/local profile（复制 YAML + URL）。
-// uid 冲突时给新 uid；仅当 p.current 为空时把当前项设成上游 current 对应项。返回导入数量。
-int importFromClashVergeDir(const std::wstring& dataDir, Profiles& p, const std::wstring& clashVergeDir,
-                            std::wstring* err);
-
 }  // namespace cvs

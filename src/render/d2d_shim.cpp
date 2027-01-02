@@ -5,6 +5,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cfloat>
+#include <cstring>
+#include <unordered_map>
+#include <vector>
 
 using cvs_shim::ComPtr;
 
@@ -133,6 +136,62 @@ FmtEntry* GetFmt(const Text::CanvasTextFormat& f) {
   }
   auto res = cache.emplace(key, std::move(e));
   return &res.first->second;
+}
+
+// IDWriteTextLayout 缓存：界面大量静态标签每帧重复绘制，CreateTextLayout 是主要重复开销。
+// 键包含格式缓存项、文本与布局宽高；布局与 GPU 设备无关，设备重建后仍可复用。
+struct LayoutEntry {
+  std::wstring text;
+  FmtEntry* fmt = nullptr;
+  uint32_t widthBits = 0;
+  uint32_t heightBits = 0;
+  ComPtr<IDWriteTextLayout> layout;
+};
+
+IDWriteTextLayout* GetCachedLayout(const winrt::hstring& text, FmtEntry* fe, float width, float height,
+                                   IDWriteFactory* dw) {
+  static std::unordered_map<uint64_t, std::vector<LayoutEntry>> buckets;
+  static size_t entries = 0;
+  uint32_t wb = 0, hb = 0;
+  std::memcpy(&wb, &width, sizeof(wb));
+  std::memcpy(&hb, &height, sizeof(hb));
+  uint64_t hash = 1469598103934665603ull;
+  auto mix = [&](uint64_t v) {
+    hash ^= v;
+    hash *= 1099511628211ull;
+  };
+  mix(reinterpret_cast<uintptr_t>(fe));
+  mix((static_cast<uint64_t>(wb) << 32) | hb);
+  for (size_t i = 0; i < text.size(); ++i) mix(static_cast<uint16_t>(text.c_str()[i]));
+  auto it = buckets.find(hash);
+  if (it != buckets.end()) {
+    for (const auto& e : it->second) {
+      if (e.fmt == fe && e.widthBits == wb && e.heightBits == hb && e.text.size() == text.size() &&
+          e.text.compare(0, e.text.size(), text.c_str(), text.size()) == 0) {
+        return e.layout.Get();
+      }
+    }
+  }
+  ComPtr<IDWriteTextLayout> layout;
+  if (FAILED(dw->CreateTextLayout(text.c_str(), static_cast<UINT32>(text.size()), fe->fmt.Get(), width, height,
+                                  &layout)) ||
+      !layout) {
+    return nullptr;
+  }
+  if (entries >= 4096) {
+    buckets.clear();
+    entries = 0;
+  }
+  LayoutEntry e;
+  e.text.assign(text.c_str(), text.size());
+  e.fmt = fe;
+  e.widthBits = wb;
+  e.heightBits = hb;
+  e.layout = layout;
+  IDWriteTextLayout* raw = layout.Get();
+  buckets[hash].push_back(std::move(e));
+  ++entries;
+  return raw;
 }
 
 D2D1_CAP_STYLE ToCap(Geometry::CanvasCapStyle c) {
@@ -284,14 +343,11 @@ void CanvasDrawingSession::DrawText(const winrt::hstring& text, const winrt::Win
   if (!fe) return;
   IDWriteFactory* dw = DwFactory();
   if (!dw) return;
-  ComPtr<IDWriteTextLayout> layout;
-  if (FAILED(dw->CreateTextLayout(text.c_str(), text.size(), fe->fmt.Get(), rect.Width, rect.Height, &layout)) ||
-      !layout) {
-    return;
-  }
+  IDWriteTextLayout* layout = GetCachedLayout(text, fe, rect.Width, rect.Height, dw);
+  if (!layout) return;
   ID2D1SolidColorBrush* b = GetBrush(st_->dev.get(), c);
   if (!b) return;
-  ctx->DrawTextLayout(D2D1::Point2F(rect.X, rect.Y), layout.Get(), b, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
+  ctx->DrawTextLayout(D2D1::Point2F(rect.X, rect.Y), layout, b, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
 }
 
 void CanvasDrawingSession::DrawTextLayout(const Text::CanvasTextLayout& layout, float x, float y,
@@ -477,18 +533,6 @@ CanvasTextLayout::CanvasTextLayout(const CanvasDevice& device, const winrt::hstr
     return;
   }
   layout_ = layout;
-}
-
-winrt::Windows::Foundation::Rect CanvasTextLayout::LayoutBounds() const {
-  if (!layout_) return winrt::Windows::Foundation::Rect{};
-  DWRITE_TEXT_METRICS m{};
-  if (FAILED(layout_->GetMetrics(&m))) return winrt::Windows::Foundation::Rect{};
-  return winrt::Windows::Foundation::Rect{ m.left, m.top, m.width, m.height };
-}
-
-void CanvasTextLayout::SetColor(int32_t start, int32_t len, winrt::Windows::UI::Color c) {
-  if (start < 0 || len <= 0) return;
-  colors_.push_back({ { start, len }, PackArgb(c) });
 }
 
 void CanvasTextLayout::SetFontWeight(int32_t start, int32_t len, winrt::Windows::UI::Text::FontWeight w) {

@@ -106,7 +106,7 @@
   "settings.tun_stack_mixed": "混合",
   "settings.bypass": "系统代理绕过",
   "settings.dedup": "去重节点分组",
-  "settings.dedup_hint": "只列不重复的节点，自动排在第一组",
+  "settings.dedup_hint": "汇总订阅各组节点并去重，独立选择，不改动原生分组",
   "settings.sec_perf": "性能",
   "settings.perf_tcp": "并发建连",
   "settings.perf_tcp_tip": "解析出多个 IP 时并发建连，取最先连上的（tcp-concurrent）",

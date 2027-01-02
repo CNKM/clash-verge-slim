@@ -106,7 +106,7 @@
   "settings.tun_stack_mixed": "Mixed",
   "settings.bypass": "Proxy bypass",
   "settings.dedup": "Deduplicated group",
-  "settings.dedup_hint": "Lists unique nodes only; placed first automatically",
+  "settings.dedup_hint": "Unions nodes from all subscription groups, deduplicated; independent from native groups",
   "settings.sec_perf": "Performance",
   "settings.perf_tcp": "Concurrent dial",
   "settings.perf_tcp_tip": "Dial resolved IPs concurrently and use the first that connects (tcp-concurrent)",

@@ -44,7 +44,6 @@ struct RectF {
 // ---------------------------------------------------------------------------
 WinColor W(cvs::Color c, float alpha = 1.0f);
 WinColor Rgb(uint32_t rgb, float alpha = 1.0f);  // not "RGB": wingdi.h defines an RGB() macro
-WinColor Mix(WinColor a, WinColor b, float t);
 
 // Derived colors from the original QSS (parity-spec T02).
 namespace col {
@@ -118,7 +117,6 @@ class Draw {
   void DrawLine(float x0, float y0, float x1, float y1, WinColor c, float sw = 1.0f);
   void DrawCircle(float cx, float cy, float r, WinColor c, float sw = 1.0f);
   void FillCircle(float cx, float cy, float r, WinColor c);
-  void DrawArc(float cx, float cy, float r, float startRad, float sweepRad, WinColor c, float sw, bool roundCap);
   void FillRoundGradient(float x, float y, float w, float h, float r, WinColor c0, WinColor c1);
 
   // text: ha 0=left 1=right 2=center, va 0=top 1=bottom 2=center
@@ -131,37 +129,8 @@ class Draw {
 // ---------------------------------------------------------------------------
 // Shared widget drawing
 // ---------------------------------------------------------------------------
-void DrawPrimaryButton(Draw& d, const RectF& r, const std::wstring& label, bool hover, bool disabled);
-void DrawGhostButton(Draw& d, const RectF& r, const std::wstring& label, bool hover, bool disabled);
-void DrawChip(Draw& d, const RectF& r, const std::wstring& label, bool checked, bool hover);
-void DrawCheckbox(Draw& d, float x, float y, bool checked, bool hover);
 void DrawWinButtonGlyph(Draw& d, const RectF& r, int kind /*0 min, 1 max, 2 close*/, bool hover);
-void DrawLogo(Draw& d, float x, float y, float size);
 void DrawTooltip(Draw& d, const std::wstring& text, float mx, float my, float maxW);
-
-// ---------------------------------------------------------------------------
-// Popup menu (drawn as an overlay inside the main window)
-// ---------------------------------------------------------------------------
-struct MenuItem {
-  std::wstring label;
-  bool separator = false;
-  bool enabled = true;
-  int id = 0;
-};
-struct Menu {
-  std::vector<MenuItem> items;
-  float x = 0, y = 0, w = 0, h = 0;
-
-  void SetItems(std::vector<MenuItem> it);
-  void Layout(float px, float py, int fontPx, float winW, float winH);
-  void Paint(Draw& d, int hot, int fontPx) const;
-  int HitTest(float mx, float my, int fontPx) const;  // item index or -1
-  float ItemHeight(int fontPx) const;
-};
-
-// Clipboard text helpers (search box editing).
-bool GetClipboardText(HWND owner, std::wstring* out);
-bool SetClipboardText(HWND owner, const std::wstring& text);
 
 // Convert CanvasDrawingSession -> the underlying CanvasDevice (Win2D interop).
 CanvasDevice DeviceFromSession(const CanvasDrawingSession& ds);

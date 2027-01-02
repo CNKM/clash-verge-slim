@@ -12,34 +12,11 @@
 #include <vector>
 
 #include "core_process.h"
+#include "core/yaml_util.h"
 #include "mihomo_client.h"
 
 namespace cvs {
 namespace {
-
-std::string W2U8(const std::wstring& s) {
-    if (s.empty()) return {};
-    int n = WideCharToMultiByte(CP_UTF8, 0, s.data(), (int)s.size(), nullptr, 0, nullptr, nullptr);
-    if (n <= 0) return {};
-    std::string out((size_t)n, '\0');
-    WideCharToMultiByte(CP_UTF8, 0, s.data(), (int)s.size(), out.data(), n, nullptr, nullptr);
-    return out;
-}
-
-std::string WinErr(DWORD err) {
-    wchar_t* buf = nullptr;
-    DWORD n = FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM |
-                                 FORMAT_MESSAGE_IGNORE_INSERTS,
-                             nullptr, err, 0, (LPWSTR)&buf, 0, nullptr);
-    std::wstring msg;
-    if (n && buf) {
-        msg.assign(buf, n);
-        while (!msg.empty() && (msg.back() == L'\r' || msg.back() == L'\n' || msg.back() == L' ')) msg.pop_back();
-    }
-    if (buf) LocalFree(buf);
-    if (msg.empty()) msg = L"error " + std::to_wstring(err);
-    return W2U8(msg) + " (" + std::to_string(err) + ")";
-}
 
 std::wstring ParentDir(const std::wstring& path) {
     size_t pos = path.find_last_of(L"\\/");
@@ -64,11 +41,11 @@ ProcessStartResult CoreProcess::Start(const std::wstring& core_path, const std::
         return res;
     }
     if (GetFileAttributesW(core_path.c_str()) == INVALID_FILE_ATTRIBUTES) {
-        res.error = "core executable not found: " + W2U8(core_path);
+        res.error = "core executable not found: " + toUtf8(core_path);
         return res;
     }
     if (GetFileAttributesW(config_path.c_str()) == INVALID_FILE_ATTRIBUTES) {
-        res.error = "config file not found: " + W2U8(config_path);
+        res.error = "config file not found: " + toUtf8(config_path);
         return res;
     }
 
@@ -81,7 +58,7 @@ ProcessStartResult CoreProcess::Start(const std::wstring& core_path, const std::
     HANDLE hLog = CreateFileW(log_path.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa,
                               OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (hLog == INVALID_HANDLE_VALUE) {
-        res.error = "open log file failed: " + WinErr(GetLastError());
+        res.error = "open log file failed: " + winErr(GetLastError());
         return res;
     }
 
@@ -119,7 +96,7 @@ ProcessStartResult CoreProcess::Start(const std::wstring& core_path, const std::
     CloseHandle(hLog);
 
     if (!ok) {
-        res.error = "CreateProcessW failed: " + WinErr(create_err);
+        res.error = "CreateProcessW failed: " + winErr(create_err);
         return res;
     }
     CloseHandle(pi.hThread);
@@ -166,14 +143,19 @@ bool CoreProcess::IsRunning() const {
 
 DWORD CoreProcess::GetPid() const { return IsRunning() ? pid_ : 0; }
 
+bool IsTcpPortListening(int port);
+
 bool CoreProcess::WaitReady(int controller_port, const std::wstring& secret, int timeout_ms) {
     ULONGLONG start = GetTickCount64();
     MihomoClient client(L"127.0.0.1", controller_port, secret);
     while (GetTickCount64() - start < (ULONGLONG)timeout_ms) {
         if (!IsRunning()) return false;
-        MihomoVersion v;
-        if (client.Version(&v).ok) return true;
-        Sleep(150);
+        // 端口未监听时直接做轻量非阻塞 TCP 探测；避免在核心启动阶段反复发起会阻塞的 WinHTTP 请求。
+        if (IsTcpPortListening(controller_port)) {
+            MihomoVersion v;
+            if (client.Version(&v).ok) return true;
+        }
+        Sleep(20);
     }
     return false;
 }

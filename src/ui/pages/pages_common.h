@@ -67,7 +67,6 @@ struct ScaledValue {
 };
 ScaledValue FmtRateParts(uint64_t bytesPerSec);  // B/s KB/s MB/s GB/s TB/s
 ScaledValue FmtTotalParts(uint64_t bytes);       // B KB MB GB TB
-std::wstring FmtRate(uint64_t bytesPerSec);
 std::wstring FmtTraffic(uint64_t bytes);
 std::wstring FmtTime(long long unixSec, bool dateOnly = false);
 std::wstring FmtUsedTotal(const ProfileView& p);
@@ -82,7 +81,6 @@ void DrawModal(Draw& d, const PageDrawEnv& env, const std::wstring& title, const
                std::vector<Hit>& hits, int cancelId, int okId);
 
 // 页面级纵向滚动条（仅当内容超出时绘制）
-void DrawScrollbar(Draw& d, const PageDrawEnv& env, float top, float viewH, float contentH, float scroll);
 
 // 可拖动纵向滚动条：DrawVScrollbar 绘制并返回几何；页面保存几何实现鼠标拖动。
 struct ScrollBarGeom {

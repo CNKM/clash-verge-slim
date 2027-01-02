@@ -2,6 +2,7 @@
 #include <atomic>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -67,6 +68,7 @@ struct TrafficSample {
 class MihomoClient {
 public:
     MihomoClient(std::wstring host, int port, std::wstring secret);
+    ~MihomoClient();
 
     ApiResult Version(MihomoVersion* out) const;
     ApiResult Proxies(ProxiesSnapshot* out) const;
@@ -91,9 +93,11 @@ private:
     ApiResult Request(const std::wstring& method, const std::wstring& path, const std::string& body,
                       HttpResponse* resp, int timeout_ms) const;
 
+    struct Transport;
     std::wstring host_;
     int port_ = 0;
     std::wstring secret_;
+    std::shared_ptr<Transport> transport_;  // 同一核心会话的所有客户端副本共享 WinHTTP 连接
 };
 
 }  // namespace cvs

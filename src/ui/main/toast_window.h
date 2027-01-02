@@ -10,6 +10,5 @@ namespace cvs::ui {
 
 // 在屏幕右下角弹出一张提示卡（“已经启动”），约 3.5 秒后自动消失；点卡片可打开主窗口。
 void ShowStartupToast(HWND mainWindow);
-void HideStartupToast();
 
 }  // namespace cvs::ui

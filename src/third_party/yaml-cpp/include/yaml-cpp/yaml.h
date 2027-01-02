@@ -7,10 +7,9 @@
 #pragma once
 #endif
 
+// Clash Verge Slim: only the parser/node API is vendored here; the generic Emitter was removed.
 #include "yaml-cpp/parser.h"
-#include "yaml-cpp/emitter.h"
 #include "yaml-cpp/emitterstyle.h"
-#include "yaml-cpp/stlemitter.h"
 #include "yaml-cpp/exceptions.h"
 
 #include "yaml-cpp/node/node.h"
@@ -19,6 +18,5 @@
 #include "yaml-cpp/node/iterator.h"
 #include "yaml-cpp/node/detail/impl.h"
 #include "yaml-cpp/node/parse.h"
-#include "yaml-cpp/node/emit.h"
 
 #endif  // YAML_H_62B23520_7C8E_11DE_8A39_0800200C9A66

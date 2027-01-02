@@ -424,7 +424,8 @@ void AppController::StartCoreInternal() {
     core_error_.clear();
   }
   EnsureGeoData();
-  RuntimeResult rr = buildRuntimeConfig(settings_, profiles_, data_dir_);
+  RuntimeResult rr;
+  rr = buildRuntimeConfig(settings_, profiles_, data_dir_);
   if (!rr.ok) {
     const std::wstring msg = i18n::TF("notice.gen_config_failed", { rr.error });
     SetState(CoreState::Failed, msg);
@@ -497,7 +498,9 @@ void AppController::StartCoreInternal() {
     PushNotice(3, i18n::TF("notice.core_start_failed", { msg }));
     return;
   }
-  if (!core_.WaitReady(settings_.controller_port, secret_, 9000)) {
+  bool coreReady = false;
+  coreReady = core_.WaitReady(settings_.controller_port, secret_, 9000);
+  if (!coreReady) {
     core_.Stop();
     const std::wstring msg = i18n::T("notice.core_not_ready");
     SetState(CoreState::Failed, msg);
@@ -624,22 +627,8 @@ void AppController::SelectProxyInternal(const std::wstring& group, const std::ws
     std::lock_guard<std::mutex> lk(mu_);
     focus_group_ = group;  // 状态栏「当前节点」跟随这次选择
   }
-  // 在“去重节点”分组里选节点：同步应用到订阅里其它可选分组（跳过以 DIRECT/REJECT 开头的直连/拦截分组），
-  // 这样规则命中的分组也都换成这个节点，选择才真正生效。
-  if (group == kDedupGroupName) {
-    std::vector<std::wstring> targets;
-    {
-      std::lock_guard<std::mutex> lk(mu_);
-      for (const auto& g : proxies_.groups) {
-        if (g.name == group) continue;
-        if (g.type != L"Selector") continue;
-        if (!g.all.empty() && (g.all[0] == L"DIRECT" || g.all[0] == L"REJECT")) continue;
-        if (std::find(g.all.begin(), g.all.end(), node) == g.all.end()) continue;
-        targets.push_back(g.name);
-      }
-    }
-    for (const auto& t : targets) client_->SelectProxy(t, node);
-  }
+  // 「去重节点」只是应用生成的独立聚合视图：选择它只改这个分组本身，绝不同步或改写订阅原生分组。
+  // 每个原生分组保留各自的当前选择，仍由用户单独切换。
   // 切节点后断开已有连接：系统代理地址不变，新连接自动走新节点；旧连接（HTTP/2 keep-alive 等）会黏在旧节点上，
   // 主动断开后浏览器下一个请求立刻用新节点，不用关浏览器。
   client_->CloseAllConnections();
@@ -1084,15 +1073,6 @@ void AppController::UpdateProfileContentInternal(const std::wstring& uid, const 
   if (uid == profiles_.current) ReloadCurrentProfileInternal();
 }
 
-std::wstring AppController::ReadProfileContent(const std::wstring& uid) const {
-  std::lock_guard<std::mutex> lk(mu_);
-  const Profile* p = findProfile(profiles_, uid);
-  if (!p) return L"";
-  std::string body;
-  if (!readFileUtf8(profileFilePath(data_dir_, *p), body)) return L"";
-  return toWide(trimBom(body));
-}
-
 void AppController::SetCurrentProfileInternal(const std::wstring& uid) {
   if (!setCurrent(profiles_, uid)) return;
   saveProfiles(data_dir_, profiles_);
@@ -1155,7 +1135,6 @@ void AppController::SetMode(const std::wstring& mode) { Post([this, mode] { SetM
 void AppController::SelectProxy(const std::wstring& group, const std::wstring& node) {
   Post([this, group, node] { SelectProxyInternal(group, node); });
 }
-void AppController::RefreshProxies() { Post([this] { RefreshProxiesInternal(); }); }
 void AppController::TestDelay(const std::wstring& name) { Post([this, name] { TestDelayInternal(name); }); }
 void AppController::TestGroupDelay(const std::wstring& group) { Post([this, group] { TestGroupDelayInternal(group); }); }
 void AppController::SetSystemProxy(bool on) { PostUrgent([this, on] { SetSystemProxyInternal(on); }); }
@@ -1197,19 +1176,12 @@ void AppController::MaybeAutoUpdateProfiles() {
     UpdateProfileInternal(uid);
   }
 }
-void AppController::UpdateProfileContent(const std::wstring& uid, const std::wstring& content) {
-  Post([this, uid, content] { UpdateProfileContentInternal(uid, content); });
-}
 void AppController::InstallService() { Post([this] { InstallServiceInternal(); }); }
 void AppController::UninstallService() { Post([this] { UninstallServiceInternal(); }); }
 void AppController::DismissNotice(int id) {
   std::lock_guard<std::mutex> lk(mu_);
   notices_.erase(std::remove_if(notices_.begin(), notices_.end(), [id](const Notice& n) { return n.id == id; }),
                  notices_.end());
-}
-void AppController::DismissAllNotices() {
-  std::lock_guard<std::mutex> lk(mu_);
-  notices_.clear();
 }
 void AppController::Notify(int level, const std::wstring& text) { PushNotice(level, text); }
 

@@ -6,7 +6,11 @@
 #endif
 #include <windows.h>
 
+#include <cerrno>
+#include <cmath>
+#include <cstdlib>
 #include <cwctype>
+#include <string>
 #include <vector>
 
 namespace cvs {
@@ -42,6 +46,27 @@ std::string trimBom(const std::string& s) {
         return s.substr(3);
     }
     return s;
+}
+
+static std::wstring winErrMessage(unsigned long err) {
+    wchar_t* buf = nullptr;
+    DWORD n = FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
+                             nullptr, err, 0, reinterpret_cast<LPWSTR>(&buf), 0, nullptr);
+    std::wstring msg;
+    if (n && buf) {
+        msg.assign(buf, n);
+        while (!msg.empty() && (msg.back() == L'\r' || msg.back() == L'\n' || msg.back() == L' ')) msg.pop_back();
+    }
+    if (buf) LocalFree(buf);
+    return msg.empty() ? L"error " + std::to_wstring(err) : msg;
+}
+
+std::string winErr(unsigned long err) {
+    return toUtf8(winErrMessage(err)) + " (" + std::to_string(err) + ")";
+}
+
+std::wstring winErrW(unsigned long err) {
+    return winErrMessage(err) + L"（" + std::to_wstring(err) + L"）";
 }
 
 std::wstring joinPath(const std::wstring& a, const std::wstring& b) {
@@ -159,15 +184,16 @@ bool writeFileAtomic(const std::wstring& path, const std::string& data, std::wst
         }
         written += w;
     }
-    if (ok) FlushFileBuffers(h);
+    // 只做同卷原子替换，不等待 FlushFileBuffers / WRITE_THROUGH 落盘：配置文件由本进程立即读回，
+    // 强刷磁盘在部分机器上单次就要数百毫秒（启动生成 runtime.yaml 的最大瓶颈）。CloseHandle 后系统仍会正常回写。
     DWORD werr = ok ? 0 : GetLastError();
     CloseHandle(h);
     if (!ok) {
         DeleteFileW(tmp.c_str());
-        setErr(err, L"write failed (" + std::to_wstring(werr) + L"): " + tmp);
+        setErr(err, L"write failed (" + std::to_wstring(werr) + L"): " + path);
         return false;
     }
-    if (!MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+    if (!MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) {
         DWORD e = GetLastError();
         DeleteFileW(tmp.c_str());
         setErr(err, L"replace failed (" + std::to_wstring(e) + L"): " + path);
@@ -188,11 +214,159 @@ bool loadYamlFile(const std::wstring& path, YAML::Node& out, std::wstring* err) 
     return true;
 }
 
+namespace {
+
+// 运行时配置、设置与订阅元数据都是普通 map/sequence/scalar。yaml-cpp 的通用 Emitter
+// 在 140KB 级配置上需数百毫秒；这里直接按块风格输出同一棵 Node 树，普通字符串统一双引号转义，
+// 仅保留布尔/数值/null 等类型字面量不加引号。输出仍由 yaml-cpp 解析验证，语义与通用 Dump 等价。
+bool isTypedScalar(const std::string& s) {
+    if (s.empty()) return false;
+    if (s == "true" || s == "false" || s == "True" || s == "False" || s == "TRUE" || s == "FALSE") return true;
+    if (s == "null" || s == "Null" || s == "NULL" || s == "~") return true;
+    if (s == ".inf" || s == ".Inf" || s == ".INF" || s == "+.inf" || s == "+.Inf" || s == "+.INF" || s == "-.inf" ||
+        s == "-.Inf" || s == "-.INF" || s == ".nan" || s == ".NaN" || s == ".NAN") return true;
+    size_t i = (s[0] == '+' || s[0] == '-') ? 1 : 0;
+    if (i == s.size()) return false;
+    if (s.size() - i > 2 && s[i] == '0' && (s[i + 1] == 'x' || s[i + 1] == 'X')) {
+        for (size_t j = i + 2; j < s.size(); ++j) {
+            const char c = s[j];
+            if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) return false;
+        }
+        return true;
+    }
+    bool digits = true;
+    for (size_t j = i; j < s.size(); ++j) {
+        if (s[j] < '0' || s[j] > '9') { digits = false; break; }
+    }
+    if (digits) return true;
+    if (s[i] == '.' || s[i] == '+' || s[i] == '-') return false;
+    char* end = nullptr;
+    errno = 0;
+    std::strtod(s.c_str(), &end);
+    return end == s.c_str() + s.size();
+}
+
+void appendQuoted(std::string& out, const std::string& s) {
+    static const char* kHex = "0123456789ABCDEF";
+    out.push_back('"');
+    for (unsigned char c : s) {
+        switch (c) {
+            case '"': out += "\\\""; break;
+            case '\\': out += "\\\\"; break;
+            case '\n': out += "\\n"; break;
+            case '\r': out += "\\r"; break;
+            case '\t': out += "\\t"; break;
+            case '\b': out += "\\b"; break;
+            case '\f': out += "\\f"; break;
+            default:
+                if (c < 0x20 || c == 0x7F) {
+                    out += "\\x";
+                    out.push_back(kHex[c >> 4]);
+                    out.push_back(kHex[c & 0x0F]);
+                } else {
+                    out.push_back(static_cast<char>(c));
+                }
+        }
+    }
+    out.push_back('"');
+}
+
+void appendScalar(const YAML::Node& n, std::string& out) {
+    if (!n || n.IsNull() || n.Type() == YAML::NodeType::Undefined) {
+        out += "null";
+        return;
+    }
+    const std::string v = n.Scalar();
+    // 源文件里带引号/字面量样式的标量标签为 "!"，必须继续保持字符串语义。
+    if (n.Tag() == "!" || !isTypedScalar(v)) {
+        appendQuoted(out, v);
+    } else {
+        out += v;
+    }
+}
+
+void appendBlock(const YAML::Node& node, std::string& out, size_t indent);
+
+void appendAfterKey(const YAML::Node& v, std::string& out, size_t indent) {
+    if (!v || v.IsNull() || v.Type() == YAML::NodeType::Undefined) {
+        out += " null\n";
+    } else if (v.IsScalar()) {
+        out.push_back(' ');
+        appendScalar(v, out);
+        out.push_back('\n');
+    } else if (v.size() == 0) {
+        out += v.IsMap() ? " {}\n" : " []\n";
+    } else {
+        out.push_back('\n');
+        appendBlock(v, out, indent + 2);
+    }
+}
+
+void appendBlock(const YAML::Node& node, std::string& out, size_t indent) {
+    if (!node || node.IsNull() || node.Type() == YAML::NodeType::Undefined) {
+        out.append(indent, ' ');
+        out += "null\n";
+    } else if (node.IsScalar()) {
+        out.append(indent, ' ');
+        appendScalar(node, out);
+        out.push_back('\n');
+    } else if (node.IsMap()) {
+        if (node.size() == 0) {
+            out.append(indent, ' ');
+            out += "{}\n";
+            return;
+        }
+        for (const auto& kv : node) {
+            out.append(indent, ' ');
+            appendScalar(kv.first, out);
+            out.push_back(':');
+            appendAfterKey(kv.second, out, indent);
+        }
+    } else {
+        if (node.size() == 0) {
+            out.append(indent, ' ');
+            out += "[]\n";
+            return;
+        }
+        for (const auto& item : node) {
+            out.append(indent, ' ');
+            if (!item || item.IsNull() || item.IsScalar()) {
+                out += "- ";
+                appendScalar(item, out);
+                out.push_back('\n');
+            } else if (item.size() == 0) {
+                out += item.IsMap() ? "- {}\n" : "- []\n";
+            } else if (item.IsMap()) {
+                out += "- ";
+                bool first = true;
+                for (const auto& kv : item) {
+                    if (!first) out.append(indent + 2, ' ');
+                    first = false;
+                    appendScalar(kv.first, out);
+                    out.push_back(':');
+                    appendAfterKey(kv.second, out, indent + 2);
+                }
+            } else {
+                out += "-\n";
+                appendBlock(item, out, indent + 2);
+            }
+        }
+    }
+}
+
+std::string dumpYamlFast(const YAML::Node& root) {
+    std::string out;
+    out.reserve(8192);
+    appendBlock(root, out, 0);
+    return out;
+}
+
+}  // namespace
+
 bool saveYamlFile(const std::wstring& path, const YAML::Node& node, std::wstring* err) {
     std::string text;
     try {
-        text = YAML::Dump(node);
-        if (!text.empty() && text.back() != '\n') text.push_back('\n');
+        text = dumpYamlFast(node);
     } catch (const std::exception& e) {
         setErr(err, L"YAML dump error: " + toWide(e.what()));
         return false;

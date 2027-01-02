@@ -9,6 +9,8 @@ std::string toUtf8(const std::wstring& s);
 std::wstring toWide(const std::string& s);
 std::wstring toLowerAscii(std::wstring s);
 std::string trimBom(const std::string& s);
+std::string winErr(unsigned long err);       // UTF-8 “系统消息 (错误码)”
+std::wstring winErrW(unsigned long err);     // 宽字符 “系统消息（错误码）”
 
 std::wstring joinPath(const std::wstring& a, const std::wstring& b);
 bool ensureDir(const std::wstring& dir);

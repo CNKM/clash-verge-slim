@@ -21,7 +21,7 @@ RuntimeResult buildRuntimeConfig(const Settings& s, const Profiles& p, const std
 // 生成 n 字节随机数的十六进制串（长度 2n，小写）。
 std::wstring randomHexSecret(size_t bytes = 16);
 
-// 应用自动生成的“去重节点”分组名（只含不重复节点，排在 proxy-groups 第一位）。
+// 应用自动生成的“去重节点”聚合分组名（汇总订阅原生各组节点并去重，独立选择，排在 proxy-groups 第一位）。
 extern const wchar_t* kDedupGroupName;
 
 }  // namespace cvs

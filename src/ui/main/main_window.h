@@ -54,7 +54,6 @@ class MainWindow {
   void UpdateTrayIcon();
   HICON LoadTrayIcon(int idx);
   void RemoveTrayIcon();
-  void ShowTrayBalloon(const std::wstring& title, const std::wstring& text);
   void ShowTrayMenu();
   void OnClose();
   void OnDestroy();

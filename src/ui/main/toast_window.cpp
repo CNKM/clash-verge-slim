@@ -137,8 +137,4 @@ void ShowStartupToast(HWND mainWindow) {
   RenderToast(g_toast);
 }
 
-void HideStartupToast() {
-  if (g_toast) CloseToast(g_toast, false);
-}
-
 }  // namespace cvs::ui

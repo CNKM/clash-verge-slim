@@ -47,7 +47,7 @@ Other clients ship feature conferences. We ship a proxy switch.
 
 ### Proxy
 - Group chips: ordered as in the subscription's `proxy-groups` (built-in `GLOBAL` last), color emoji group names supported
-- **Deduplicated node group**: unique nodes from the subscription are collected into one group placed first; picking a node there syncs it to the other selectable groups (skipping groups starting with DIRECT / REJECT, automatic groups and GLOBAL); can be toggled in Settings
+- **Deduplicated node group**: an independent, app-generated aggregate view placed first. It walks every native subscription `proxy-groups` entry, recursively expands nested groups, and collects their real proxy nodes in first-seen order with duplicates removed; built-ins such as DIRECT / REJECT and orphan proxies outside every group are omitted. Picking a node here changes only this generated group and **never syncs to or overwrites the selections of native subscription groups**; can be toggled in Settings
 - **Switching a node drops old connections**: after a node or mode switch the existing connections in the core are closed (`DELETE /connections`), so keep-alive connections do not stick to the old node — no need to restart the browser, the next request uses the new node
 - Node list: selected mark, type, latency, per-node latency test; hand cursor on the whole row
 - Search nodes (keyword filter)

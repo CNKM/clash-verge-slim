@@ -24,7 +24,4 @@ std::wstring T(const char* key);
 // 取文案并把 {0} {1} … 依次替换为 args。
 std::wstring TF(const char* key, std::initializer_list<std::wstring> args);
 
-// 是否至少加载到一份语言表（测试 / 诊断用）。
-bool Loaded();
-
 }  // namespace cvs::i18n

@@ -16,42 +16,11 @@
 #include <vector>
 
 #include "core/i18n.h"
+#include "core/yaml_util.h"
 #include "third_party/nlohmann/json.hpp"
 
 namespace cvs {
 namespace {
-
-std::string W2U8(const std::wstring& s) {
-  if (s.empty()) return {};
-  const int n = WideCharToMultiByte(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), nullptr, 0, nullptr, nullptr);
-  if (n <= 0) return {};
-  std::string out(static_cast<size_t>(n), '\0');
-  WideCharToMultiByte(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), out.data(), n, nullptr, nullptr);
-  return out;
-}
-
-std::wstring U82W(const std::string& s) {
-  if (s.empty()) return {};
-  const int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), nullptr, 0);
-  if (n <= 0) return {};
-  std::wstring out(static_cast<size_t>(n), L'\0');
-  MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), out.data(), n);
-  return out;
-}
-
-std::wstring WinErr(DWORD err) {
-  wchar_t* buf = nullptr;
-  const DWORD n = FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
-                                 nullptr, err, 0, reinterpret_cast<LPWSTR>(&buf), 0, nullptr);
-  std::wstring msg;
-  if (n && buf) {
-    msg.assign(buf, n);
-    while (!msg.empty() && (msg.back() == L'\r' || msg.back() == L'\n' || msg.back() == L' ')) msg.pop_back();
-  }
-  if (buf) LocalFree(buf);
-  if (msg.empty()) msg = L"error " + std::to_wstring(err);
-  return msg + L"（" + std::to_wstring(err) + L"）";
-}
 
 struct Handles {
   HINTERNET sess = nullptr, conn = nullptr, req = nullptr;
@@ -89,7 +58,7 @@ bool OpenGet(const std::wstring& url, const std::wstring& accept, Handles* h, lo
   h->sess = WinHttpOpen(L"ClashVergeSlim/0.1", WINHTTP_ACCESS_TYPE_NO_PROXY, WINHTTP_NO_PROXY_NAME,
                         WINHTTP_NO_PROXY_BYPASS, 0);
   if (!h->sess) {
-    *err = i18n::TF("err.winhttp_open_err", { WinErr(GetLastError()) });
+    *err = i18n::TF("err.winhttp_open_err", { winErrW(GetLastError()) });
     return false;
   }
   ApplyProxy(h->sess, proxy);
@@ -112,7 +81,7 @@ bool OpenGet(const std::wstring& url, const std::wstring& accept, Handles* h, lo
                            WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE);
   if (!WinHttpSendRequest(h->req, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) ||
       !WinHttpReceiveResponse(h->req, nullptr)) {
-    *err = i18n::TF("err.network", { WinErr(GetLastError()) });
+    *err = i18n::TF("err.network", { winErrW(GetLastError()) });
     return false;
   }
   DWORD status = 0, sl = sizeof(status);
@@ -190,7 +159,7 @@ bool OpenRangeGet(const std::wstring& url, const std::wstring& range, Handles* h
   h->sess = WinHttpOpen(L"ClashVergeSlim/0.1", WINHTTP_ACCESS_TYPE_NO_PROXY, WINHTTP_NO_PROXY_NAME,
                         WINHTTP_NO_PROXY_BYPASS, 0);
   if (!h->sess) {
-    *err = i18n::TF("err.winhttp_open_err", { WinErr(GetLastError()) });
+    *err = i18n::TF("err.winhttp_open_err", { winErrW(GetLastError()) });
     return false;
   }
   ApplyProxy(h->sess, proxy);
@@ -212,7 +181,7 @@ bool OpenRangeGet(const std::wstring& url, const std::wstring& range, Handles* h
   WinHttpAddRequestHeaders(h->req, hdr.c_str(), static_cast<DWORD>(-1), WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE);
   if (!WinHttpSendRequest(h->req, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) ||
       !WinHttpReceiveResponse(h->req, nullptr)) {
-    *err = i18n::TF("err.network", { WinErr(GetLastError()) });
+    *err = i18n::TF("err.network", { winErrW(GetLastError()) });
     return false;
   }
   DWORD status = 0, sl = sizeof(status);
@@ -257,7 +226,7 @@ bool ResolveAssetLocation(const std::wstring& url, std::wstring* loc, std::wstri
                            WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE);
   if (!WinHttpSendRequest(h.req, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) ||
       !WinHttpReceiveResponse(h.req, nullptr)) {
-    *err = i18n::TF("err.network", { WinErr(GetLastError()) });
+    *err = i18n::TF("err.network", { winErrW(GetLastError()) });
     return false;
   }
   DWORD status = 0, sl = sizeof(status);
@@ -422,14 +391,14 @@ bool FetchLatestReleaseOnce(const std::wstring& repo, ReleaseInfo* out, std::wst
   try {
     const auto j = nlohmann::json::parse(body);
     ReleaseInfo r;
-    r.tag = U82W(j.value("tag_name", std::string()));
-    r.html_url = U82W(j.value("html_url", std::string()));
-    r.published = U82W(j.value("published_at", std::string()));
+    r.tag = toWide(j.value("tag_name", std::string()));
+    r.html_url = toWide(j.value("html_url", std::string()));
+    r.published = toWide(j.value("published_at", std::string()));
     if (r.published.size() >= 10) r.published = r.published.substr(0, 10);
     if (j.contains("assets") && j["assets"].is_array()) {
       for (const auto& a : j["assets"]) {
         ReleaseAsset ra;
-        ra.name = U82W(a.value("name", std::string()));
+        ra.name = toWide(a.value("name", std::string()));
         ra.id = a.value("id", 0LL);
         ra.size = a.value("size", 0LL);
         r.assets.push_back(ra);
@@ -438,7 +407,7 @@ bool FetchLatestReleaseOnce(const std::wstring& repo, ReleaseInfo* out, std::wst
     *out = r;
     return true;
   } catch (const std::exception& e) {
-    *err = i18n::TF("err.parse_release", { U82W(e.what()) });
+    *err = i18n::TF("err.parse_release", { toWide(e.what()) });
     return false;
   }
 }
@@ -553,12 +522,6 @@ bool FetchLatestCoreRelease(CoreReleaseInfo* out, std::wstring* err, const std::
   return SelectCoreRelease(ri, out, err);
 }
 
-bool FetchLatestAppRelease(AppReleaseInfo* out, std::wstring* err, const std::wstring& proxy) {
-  ReleaseInfo ri;
-  if (!FetchLatestRelease(L"CNKM/clash-verge-slim", &ri, err, proxy)) return false;
-  return SelectAppRelease(ri, out, err);
-}
-
 bool DownloadCoreAsset(long long asset_id, const std::wstring& dest,
                        const std::function<void(long long, long long)>& progress, std::wstring* err,
                        const std::wstring& proxy) {
@@ -666,7 +629,7 @@ bool RunCapture(const std::wstring& cmdline, std::wstring* out, unsigned long* e
   CloseHandle(pi.hThread);
   CloseHandle(pi.hProcess);
   if (exit_code) *exit_code = static_cast<unsigned long>(code);
-  if (out) *out = U82W(data);
+  if (out) *out = toWide(data);
   return true;
 }
 

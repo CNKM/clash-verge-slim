@@ -23,12 +23,6 @@ namespace {
 
 long long nowUnix() { return static_cast<long long>(std::time(nullptr)); }
 
-std::wstring toLowerAsciiStr(const std::string& s) {
-    std::string r = s;
-    for (auto& c : r) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    return toWide(r);
-}
-
 std::string trim(const std::string& s) {
     size_t a = 0, b = s.size();
     while (a < b && (s[a] == ' ' || s[a] == '\t' || s[a] == '\r' || s[a] == '\n')) ++a;
@@ -208,23 +202,6 @@ const Profile* currentProfile(const Profiles& p) {
 }
 
 // ---------------- header / meta parsing ----------------
-
-std::string headerValueFromRaw(const std::string& rawHeaders, const std::string& name) {
-    std::string want = name;
-    for (auto& c : want) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    size_t pos = 0;
-    while (pos < rawHeaders.size()) {
-        size_t eol = rawHeaders.find("\r\n", pos);
-        std::string line = rawHeaders.substr(pos, eol == std::string::npos ? std::string::npos : eol - pos);
-        pos = (eol == std::string::npos) ? rawHeaders.size() : eol + 2;
-        size_t colon = line.find(':');
-        if (colon == std::string::npos) continue;
-        std::string key = line.substr(0, colon);
-        for (auto& c : key) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-        if (key == want) return trim(line.substr(colon + 1));
-    }
-    return {};
-}
 
 bool parseSubscriptionUserInfo(const std::string& value, ProfileExtra& out) {
     bool any = false;
@@ -483,13 +460,6 @@ static bool fail(std::wstring* err, const std::wstring& msg) {
     return false;
 }
 
-bool importFromUrl(const std::wstring& dataDir, Profiles& p, const std::wstring& url, const std::wstring& name,
-                   std::wstring* newUid, std::wstring* err) {
-    if (url.empty()) return fail(err, L"empty URL");
-    HttpResult r = httpGet(url);
-    return importFromUrlBody(dataDir, p, url, name, r, newUid, err);
-}
-
 bool importFromUrlBody(const std::wstring& dataDir, Profiles& p, const std::wstring& url, const std::wstring& name,
                        const HttpResult& r, std::wstring* newUid, std::wstring* err) {
     if (!r.ok) return fail(err, r.error.empty() ? L"HTTP failed" : r.error);
@@ -552,20 +522,6 @@ bool importFromFile(const std::wstring& dataDir, Profiles& p, const std::wstring
     return true;
 }
 
-bool updateProfile(const std::wstring& dataDir, Profiles& p, const std::wstring& uid, std::wstring* err) {
-    Profile* prof = nullptr;
-    for (auto& it : p.items) {
-        if (it.uid == uid) {
-            prof = &it;
-            break;
-        }
-    }
-    if (!prof) return fail(err, L"profile not found");
-    if (prof->type != L"remote" || prof->url.empty()) return fail(err, L"not a remote profile");
-    HttpResult r = httpGet(prof->url);
-    return updateProfileBody(dataDir, p, uid, r, err);
-}
-
 bool updateProfileBody(const std::wstring& dataDir, Profiles& p, const std::wstring& uid, const HttpResult& r,
                        std::wstring* err) {
     Profile* prof = nullptr;
@@ -612,106 +568,6 @@ bool removeProfile(const std::wstring& dataDir, Profiles& p, const std::wstring&
     std::wstring werr;
     if (!saveProfiles(dataDir, p, &werr)) return fail(err, werr);
     return true;
-}
-
-int importFromClashVergeDir(const std::wstring& dataDir, Profiles& p, const std::wstring& clashVergeDir,
-                            std::wstring* err) {
-    YAML::Node root;
-    std::wstring rerr;
-    if (!loadYamlFile(joinPath(clashVergeDir, L"profiles.yaml"), root, &rerr)) {
-        if (err) *err = rerr;
-        return 0;
-    }
-    if (!root || !root.IsMap()) {
-        if (err) *err = L"profiles.yaml is not a mapping";
-        return 0;
-    }
-    std::wstring upstreamCurrent;
-    try {
-        if (root["current"] && root["current"].IsScalar()) upstreamCurrent = toWide(root["current"].as<std::string>());
-    } catch (...) {}
-    YAML::Node items = root["items"];
-    if (!items || !items.IsSequence()) return 0;
-
-    int imported = 0;
-    std::wstring mappedCurrent;
-    for (auto it : items) {
-        if (!it.IsMap()) continue;
-        std::wstring uid, type, name, file, url;
-        try {
-            auto getStr = [&](const char* key, std::wstring& dst) {
-                YAML::Node n = it[key];
-                if (n && n.IsScalar() && !n.IsNull()) dst = toWide(n.as<std::string>());
-            };
-            getStr("uid", uid);
-            getStr("type", type);
-            getStr("name", name);
-            getStr("file", file);
-            getStr("url", url);
-        } catch (...) {
-            continue;
-        }
-        if (type != L"remote" && type != L"local") continue;
-        if (file.empty()) file = uid + L".yaml";
-        if (uid.empty()) uid = generateUid();
-
-        std::string body;
-        std::wstring ferr;
-        if (!readFileUtf8(joinPath(joinPath(clashVergeDir, L"profiles"), file), body, &ferr)) continue;
-
-        std::wstring newUid = uid;
-        if (findProfile(p, newUid)) {
-            do {
-                newUid = generateUid();
-            } while (findProfile(p, newUid));
-        }
-        Profile prof;
-        prof.uid = newUid;
-        prof.type = type;
-        prof.name = name;
-        prof.file = newUid + L".yaml";
-        prof.url = url;
-        try {
-            if (it["updated"] && it["updated"].IsScalar()) prof.updated = it["updated"].as<long long>();
-        } catch (...) {}
-        YAML::Node extra = it["extra"];
-        if (extra && extra.IsMap()) {
-            try {
-                ProfileExtra e;
-                if (extra["upload"] && extra["upload"].IsScalar()) e.upload = extra["upload"].as<uint64_t>();
-                if (extra["download"] && extra["download"].IsScalar()) e.download = extra["download"].as<uint64_t>();
-                if (extra["total"] && extra["total"].IsScalar()) e.total = extra["total"].as<uint64_t>();
-                if (extra["expire"] && extra["expire"].IsScalar()) e.expire = extra["expire"].as<uint64_t>();
-                prof.extra = e;
-                prof.has_extra = true;
-            } catch (...) {}
-        }
-        YAML::Node option = it["option"];
-        if (option && option.IsMap()) {
-            try {
-                if (option["update_interval"] && option["update_interval"].IsScalar()) {
-                    int v = option["update_interval"].as<int>();
-                    if (v > 0) prof.update_interval_minutes = v;
-                }
-            } catch (...) {}
-            try {
-                if (option["allow_auto_update"] && option["allow_auto_update"].IsScalar()) {
-                    prof.allow_auto_update = option["allow_auto_update"].as<bool>();
-                }
-            } catch (...) {}
-        }
-        std::wstring werr;
-        if (!writeFileAtomic(profileFilePath(dataDir, prof), trimBom(body), &werr)) continue;
-        p.items.push_back(prof);
-        ++imported;
-        if (uid == upstreamCurrent) mappedCurrent = newUid;
-    }
-    if (p.current.empty() && !mappedCurrent.empty()) p.current = mappedCurrent;
-    if (imported > 0) {
-        std::wstring werr;
-        if (!saveProfiles(dataDir, p, &werr) && err) *err = werr;
-    }
-    return imported;
 }
 
 }  // namespace cvs

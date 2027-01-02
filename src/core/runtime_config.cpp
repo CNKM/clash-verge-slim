@@ -13,7 +13,10 @@
 #include <bcrypt.h>
 
 #include <algorithm>
+#include <functional>
 #include <string>
+#include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include "core/node_filter.h"
@@ -143,7 +146,8 @@ RuntimeResult buildRuntimeConfig(const Settings& s, const Profiles& p, const std
     std::wstring err;
     if (prof) {
         std::wstring file = profileFilePath(dataDir, *prof);
-        if (!loadYamlFile(file, cfg, &err)) {
+        const bool loaded = loadYamlFile(file, cfg, &err);
+        if (!loaded) {
             r.error = L"load profile failed: " + err;
             return r;
         }
@@ -233,41 +237,107 @@ RuntimeResult buildRuntimeConfig(const Settings& s, const Profiles& p, const std
         cfg["dns"] = dns;
     }
 
-    // 4.5) 去重分组：不少订阅的分组是“虚”的（每组都列出同一批节点）。
-    //      自动生成一个只含不重复节点（按 proxies 顺序）的 select 分组，并排在 proxy-groups 第一位。
+    // 4.5) 去重节点：应用自动生成的独立聚合分组，不修改任何订阅原生分组。
+    //      从订阅原生 proxy-groups 出发，递归展开嵌套组，按首次出现顺序收集实际代理节点并去重；
+    //      DIRECT/REJECT 等内置项、不在任何组里的孤立 proxies 不收录；组内引用的 provider（use）原样透传。
     if (s.dedup_group) {
+        YAML::Node gs = cfg["proxy-groups"];
         YAML::Node pr = cfg["proxies"];
-        if (pr && pr.IsSequence() && !pr.IsNull()) {
-            std::vector<std::string> uniq;
-            for (const auto& n : pr) {
-                const YAML::Node nm = n["name"];
-                if (!nm || !nm.IsScalar()) continue;
-                std::string name;
-                try { name = nm.as<std::string>(); } catch (...) { continue; }
-                if (name.empty()) continue;
-                if (std::find(uniq.begin(), uniq.end(), name) == uniq.end()) uniq.push_back(name);
-            }
-            if (!uniq.empty()) {
-                YAML::Node g(YAML::NodeType::Map);
-                g["name"] = toUtf8(kDedupGroupName);
-                g["type"] = "select";
-                YAML::Node list(YAML::NodeType::Sequence);
-                for (const auto& n : uniq) list.push_back(n);
-                g["proxies"] = list;
-                YAML::Node out(YAML::NodeType::Sequence);
-                out.push_back(g);
-                YAML::Node gs = cfg["proxy-groups"];
-                if (gs && gs.IsSequence() && !gs.IsNull()) {
-                    for (const auto& x : gs) out.push_back(x);
+        if (gs && gs.IsSequence() && !gs.IsNull()) {
+            std::unordered_set<std::string> leafNames;
+            if (pr && pr.IsSequence() && !pr.IsNull()) {
+                for (const auto& n : pr) {
+                    const YAML::Node nm = n["name"];
+                    if (!nm || !nm.IsScalar()) continue;
+                    try {
+                        std::string name = nm.as<std::string>();
+                        if (!name.empty()) leafNames.insert(name);
+                    } catch (...) {
+                    }
                 }
-                cfg["proxy-groups"] = out;
+            }
+
+            std::vector<YAML::Node> groups;
+            std::unordered_map<std::string, size_t> groupIndex;
+            for (const auto& x : gs) {
+                if (!x || !x.IsMap()) continue;
+                const YAML::Node nm = x["name"];
+                if (!nm || !nm.IsScalar()) continue;
+                try {
+                    std::string name = nm.as<std::string>();
+                    if (name.empty()) continue;
+                    groupIndex.emplace(name, groups.size());
+                    groups.push_back(x);
+                } catch (...) {
+                }
+            }
+
+            const std::string dedupName = toUtf8(kDedupGroupName);
+            if (!groups.empty() && groupIndex.find(dedupName) == groupIndex.end()) {
+                std::vector<std::string> uniq;
+                std::vector<std::string> providers;
+                std::unordered_set<std::string> seenNodes;
+                std::unordered_set<std::string> seenProviders;
+                std::vector<unsigned char> mark(groups.size(), 0);
+
+                std::function<void(size_t)> visit = [&](size_t gi) {
+                    if (mark[gi] != 0) return;  // 已展开，或正处在递归环上
+                    mark[gi] = 1;
+                    YAML::Node members = groups[gi]["proxies"];
+                    if (members && members.IsSequence()) {
+                        for (const auto& m : members) {
+                            if (!m.IsScalar()) continue;
+                            std::string name;
+                            try { name = m.as<std::string>(); } catch (...) { continue; }
+                            if (name.empty()) continue;
+                            if (leafNames.find(name) != leafNames.end()) {
+                                if (seenNodes.insert(name).second) uniq.push_back(name);
+                                continue;
+                            }
+                            auto it = groupIndex.find(name);
+                            if (it != groupIndex.end()) visit(it->second);
+                        }
+                    }
+                    YAML::Node uses = groups[gi]["use"];
+                    if (uses && uses.IsSequence()) {
+                        for (const auto& u : uses) {
+                            if (!u.IsScalar()) continue;
+                            std::string name;
+                            try { name = u.as<std::string>(); } catch (...) { continue; }
+                            if (!name.empty() && seenProviders.insert(name).second) providers.push_back(name);
+                        }
+                    }
+                    mark[gi] = 2;
+                };
+                for (size_t i = 0; i < groups.size(); ++i) visit(i);
+
+                if (!uniq.empty() || !providers.empty()) {
+                    YAML::Node g(YAML::NodeType::Map);
+                    g["name"] = dedupName;
+                    g["type"] = "select";
+                    if (!uniq.empty()) {
+                        YAML::Node list(YAML::NodeType::Sequence);
+                        for (const auto& n : uniq) list.push_back(n);
+                        g["proxies"] = list;
+                    }
+                    if (!providers.empty()) {
+                        YAML::Node list(YAML::NodeType::Sequence);
+                        for (const auto& n : providers) list.push_back(n);
+                        g["use"] = list;
+                    }
+                    YAML::Node out(YAML::NodeType::Sequence);
+                    out.push_back(g);
+                    for (const auto& x : gs) out.push_back(x);
+                    cfg["proxy-groups"] = out;
+                }
             }
         }
     }
 
     // 5) 原子写入 runtime.yaml
     r.path = joinPath(dataDir, L"runtime.yaml");
-    if (!saveYamlFile(r.path, cfg, &err)) {
+    const bool saved = saveYamlFile(r.path, cfg, &err);
+    if (!saved) {
         r.error = L"save runtime.yaml failed: " + err;
         return r;
     }

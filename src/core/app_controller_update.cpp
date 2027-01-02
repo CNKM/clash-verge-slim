@@ -20,6 +20,13 @@
 #include "core/yaml_util.h"
 
 namespace cvs {
+namespace {
+long long fileSize(const std::wstring& path) {
+  WIN32_FILE_ATTRIBUTE_DATA d{};
+  if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &d)) return -1;
+  return (static_cast<long long>(d.nFileSizeHigh) << 32) | d.nFileSizeLow;
+}
+}  // namespace
 
 // 统一的后台 GitHub Release 查询：独立线程 + 代理回退（FetchLatestRelease 内部处理）→ Post 回 worker 线程
 void AppController::FetchReleaseAsync(const std::wstring& repo,
@@ -87,7 +94,14 @@ void AppController::DownloadCoreUpdateInternal() {
     core_update_msg_.clear();
   }
   const std::wstring dir = data_dir_ + L"\\core-update";
-  std::thread([this, tag, id, dir] {
+  auto failAsync = [this](const std::wstring& msg) {
+    Post([this, msg] {
+      std::lock_guard<std::mutex> lk(mu_);
+      core_update_state_ = 8;
+      core_update_msg_ = msg;
+    });
+  };
+  std::thread([this, tag, id, dir, failAsync] {
     const std::wstring proxy = UpdateProxy();
     std::wstring err;
     long long asset_id = id;
@@ -95,11 +109,7 @@ void AppController::DownloadCoreUpdateInternal() {
     if (asset_id == 0) {
       CoreReleaseInfo info;
       if (!FetchLatestCoreRelease(&info, &err, proxy) && (proxy.empty() || !FetchLatestCoreRelease(&info, &err, L""))) {
-        Post([this, err] {
-          std::lock_guard<std::mutex> lk(mu_);
-          core_update_state_ = 8;
-          core_update_msg_ = err;
-        });
+        failAsync(err);
         return;
       }
       asset_id = info.asset_id;
@@ -119,20 +129,12 @@ void AppController::DownloadCoreUpdateInternal() {
                                       },
                                       &err, proxy);
     if (!dl) {
-      Post([this, err] {
-        std::lock_guard<std::mutex> lk(mu_);
-        core_update_state_ = 8;
-        core_update_msg_ = err;
-      });
+      failAsync(err);
       return;
     }
     const std::wstring ex = dir + L"\\extract-" + tagv;
     if (!ExtractZipWithTar(zip, ex, &err)) {
-      Post([this, err] {
-        std::lock_guard<std::mutex> lk(mu_);
-        core_update_state_ = 8;
-        core_update_msg_ = err;
-      });
+      failAsync(err);
       return;
     }
     std::wstring exe;
@@ -143,30 +145,18 @@ void AppController::DownloadCoreUpdateInternal() {
       FindClose(fh);
     }
     if (exe.empty()) {
-      Post([this] {
-        std::lock_guard<std::mutex> lk(mu_);
-        core_update_state_ = 8;
-        core_update_msg_ = i18n::T("err.extract_no_core");
-      });
+      failAsync(i18n::T("err.extract_no_core"));
       return;
     }
     std::wstring out;
     unsigned long code = 1;
     if (!RunCapture(L"\"" + exe + L"\" -v", &out, &code) || code != 0) {
-      Post([this] {
-        std::lock_guard<std::mutex> lk(mu_);
-        core_update_state_ = 8;
-        core_update_msg_ = i18n::T("err.core_verify_run");
-      });
+      failAsync(i18n::T("err.core_verify_run"));
       return;
     }
     int a[3]{}, b[3]{};
     if (!ParseVersionTriple(out, a) || !ParseVersionTriple(tagv, b) || a[0] != b[0] || a[1] != b[1] || a[2] != b[2]) {
-      Post([this] {
-        std::lock_guard<std::mutex> lk(mu_);
-        core_update_state_ = 8;
-        core_update_msg_ = i18n::T("err.core_verify_version");
-      });
+      failAsync(i18n::T("err.core_verify_version"));
       return;
     }
     Post([this, exe, tagv] {
@@ -259,7 +249,6 @@ void AppController::CheckCoreUpdate(bool manual) { Post([this, manual] { CheckCo
 void AppController::DownloadCoreUpdate() { Post([this] { DownloadCoreUpdateInternal(); }); }
 void AppController::InstallCoreUpdate() { Post([this] { InstallCoreUpdateInternal(); }); }
 void AppController::CheckGeoUpdate(bool manual) { Post([this, manual] { CheckGeoUpdateInternal(manual); }); }
-void AppController::CheckAppUpdate(bool manual) { Post([this, manual] { CheckAppUpdateInternal(manual); }); }
 void AppController::DownloadAppUpdate() { Post([this] { DownloadAppUpdateInternal(); }); }
 void AppController::InstallAppUpdate() { Post([this] { InstallAppUpdateInternal(); }); }
 void AppController::UpdateGeoData() { Post([this] { UpdateGeoDataInternal(); }); }
@@ -290,15 +279,10 @@ void AppController::CheckGeoUpdateInternal(bool manual) {
     if (ok) ok = SelectGeoRelease(ri, &info, &serr);
     bool up_to_date = false;
     if (ok) {
-      auto fsz = [](const std::wstring& p) -> long long {
-        WIN32_FILE_ATTRIBUTE_DATA d{};
-        if (!GetFileAttributesExW(p.c_str(), GetFileExInfoStandard, &d)) return -1;
-        return (static_cast<long long>(d.nFileSizeHigh) << 32) | d.nFileSizeLow;
-      };
-      const long long c = fsz(dir + L"\\Country.mmdb");
-      const long long m = fsz(dir + L"\\geoip.metadb");
-      const long long g = fsz(dir + L"\\geoip.dat");
-      const long long s = fsz(dir + L"\\geosite.dat");
+      const long long c = fileSize(dir + L"\\Country.mmdb");
+      const long long m = fileSize(dir + L"\\geoip.metadb");
+      const long long g = fileSize(dir + L"\\geoip.dat");
+      const long long s = fileSize(dir + L"\\geosite.dat");
       up_to_date = (c == info.geoip_metadb_size || m == info.geoip_metadb_size) && g == info.geoip_dat_size &&
                    s == info.geosite_dat_size;
     }
@@ -404,6 +388,11 @@ void AppController::DownloadAppUpdateInternal() {
 
 // 安装新版本：解压发布包 → 写临时 PowerShell 更新脚本（等本进程退出 → 全量覆盖程序目录 → 重新启动）→ 请求退出
 void AppController::InstallAppUpdateInternal() {
+  auto fail = [this](const std::wstring& msg) {
+    std::lock_guard<std::mutex> lk(mu_);
+    app_update_state_ = 7;
+    app_update_msg_ = msg;
+  };
   std::wstring zip, tag;
   {
     std::lock_guard<std::mutex> lk(mu_);
@@ -415,15 +404,11 @@ void AppController::InstallAppUpdateInternal() {
   const std::wstring ext = data_dir_ + L"\\app-update\\extract-" + (tag.empty() ? std::wstring(L"new") : tag);
   std::wstring err;
   if (!ExtractZipWithTar(zip, ext, &err)) {
-    std::lock_guard<std::mutex> lk(mu_);
-    app_update_state_ = 7;
-    app_update_msg_ = err;
+    fail(err);
     return;
   }
   if (!fileExists(ext + L"\\ClashVergeSlim.exe")) {
-    std::lock_guard<std::mutex> lk(mu_);
-    app_update_state_ = 7;
-    app_update_msg_ = i18n::T("err.app_no_exe");
+    fail(i18n::T("err.app_no_exe"));
     return;
   }
   // 发布包里带着新核心：服务已安装时先用一次 UAC 批准它的哈希，
@@ -433,9 +418,7 @@ void AppController::InstallAppUpdateInternal() {
     const std::wstring svc = exe_dir_ + L"\\verge-svc.exe";
     const ApiResult ar = fileExists(svc) ? ServiceClient::InstallCore(svc, newCore) : ApiResult::Fail("verge-svc.exe not found");
     if (!ar.ok) {
-      std::lock_guard<std::mutex> lk(mu_);
-      app_update_state_ = 7;
-      app_update_msg_ = i18n::T("notice.svc_core_not_approved");
+      fail(i18n::T("notice.svc_core_not_approved"));
       return;
     }
   }
@@ -506,9 +489,7 @@ void AppController::InstallAppUpdateInternal() {
   {
     std::ofstream f(script.c_str(), std::ios::binary | std::ios::trunc);
     if (!f) {
-      std::lock_guard<std::mutex> lk(mu_);
-      app_update_state_ = 7;
-      app_update_msg_ = i18n::T("err.app_script");
+      fail(i18n::T("err.app_script"));
       return;
     }
     const unsigned char bom[3] = { 0xEF, 0xBB, 0xBF };
@@ -522,9 +503,7 @@ void AppController::InstallAppUpdateInternal() {
   si.wShowWindow = SW_HIDE;
   PROCESS_INFORMATION pi{};
   if (!CreateProcessW(nullptr, cmdline.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
-    std::lock_guard<std::mutex> lk(mu_);
-    app_update_state_ = 7;
-    app_update_msg_ = i18n::T("err.app_spawn");
+    fail(i18n::T("err.app_spawn"));
     return;
   }
   CloseHandle(pi.hThread);
@@ -610,11 +589,7 @@ void AppController::UpdateGeoDataInternal() {
         fail(err);
         return;
       }
-      WIN32_FILE_ATTRIBUTE_DATA d{};
-      long long got = -1;
-      if (GetFileAttributesExW(dest.c_str(), GetFileExInfoStandard, &d)) {
-        got = (static_cast<long long>(d.nFileSizeHigh) << 32) | d.nFileSizeLow;
-      }
+      const long long got = fileSize(dest);
       if (j.size > 0 && got != j.size) {
         fail(i18n::TF("err.download_size_mismatch", { std::wstring(j.name) }));
         return;
@@ -626,7 +601,7 @@ void AppController::UpdateGeoDataInternal() {
       }
     }
     // 安装回到 worker 线程：停核心 → 替换 → 重启核心
-    Post([this, dir, tmp, v] {
+    Post([this, dir, tmp, v, fail] {
       CoreState st;
       bool keep_sysproxy = false;
       { std::lock_guard<std::mutex> lk(mu_); st = state_; keep_sysproxy = settings_.system_proxy; }
@@ -637,11 +612,7 @@ void AppController::UpdateGeoDataInternal() {
       if (ok && !CopyFileW((tmp + L"\\geosite.dat").c_str(), (dir + L"\\geosite.dat").c_str(), FALSE)) ok = false;
       if (ok && !CopyFileW((tmp + L"\\geoip.metadb").c_str(), (dir + L"\\Country.mmdb").c_str(), FALSE)) ok = false;
       if (!ok) {
-        {
-          std::lock_guard<std::mutex> lk(mu_);
-          geo_update_state_ = 5;
-          geo_update_msg_ = i18n::T("err.geo_replace_failed");
-        }
+        fail(i18n::T("err.geo_replace_failed"));
         if (was_running) {
           { std::lock_guard<std::mutex> lk(mu_); settings_.system_proxy = keep_sysproxy; }
           StartCoreInternal();

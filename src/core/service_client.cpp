@@ -158,24 +158,6 @@ ApiResult ServiceClient::Stop() {
   return Request({{"cmd", "stop"}}, nullptr, &err);
 }
 
-ApiResult ServiceClient::Status(ServiceStatusInfo* out) {
-  nlohmann::json data;
-  std::string err;
-  ApiResult r = Request({{"cmd", "status"}}, &data, &err);
-  if (r.ok && out) {
-    out->running = data.value("running", false);
-    out->pid = data.value("pid", 0ul);
-    out->staged = data.value("staged", false);
-    out->last_error = toWide(data.value("last_error", std::string()));
-  }
-  return r;
-}
-
-ApiResult ServiceClient::ShutdownConsole() {
-  std::string err;
-  return Request({{"cmd", "shutdown"}}, nullptr, &err);
-}
-
 int ServiceClient::QueryServiceState() {
   std::wstring ver, mode;
   if (Ping(&ver, &mode).ok) return 3;

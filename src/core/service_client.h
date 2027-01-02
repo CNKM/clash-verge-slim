@@ -6,14 +6,6 @@
 
 namespace cvs {
 
-struct ServiceStatusInfo {
-  bool running = false;
-  unsigned long pid = 0;
-  bool staged = false;
-  std::wstring last_error;
-  std::wstring mode;
-};
-
 class ServiceClient {
  public:
   // 短连接请求（每次新建连接，符合 S01 的短连接建议）。
@@ -22,8 +14,6 @@ class ServiceClient {
                          const std::wstring& config_path);
   static ApiResult Start(bool skip_test, unsigned long* pid);
   static ApiResult Stop();
-  static ApiResult Status(ServiceStatusInfo* out);
-  static ApiResult ShutdownConsole();
 
   // SCM 查询：0 未知 / 1 未安装 / 2 已安装已停止 / 3 运行中
   static int QueryServiceState();
